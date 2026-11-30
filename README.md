@@ -47,7 +47,16 @@ public/                    aset statis
 
 ## Panduan pengembangan
 
-Lihat [DEVELOPMENT.md](DEVELOPMENT.md) untuk arsitektur aktual, alur data, aturan perubahan model/penyimpanan, dan daftar hal yang perlu diverifikasi sebelum mengembangkan fitur baru. [DESIGN.md](DESIGN.md) menjelaskan arah desain, sedangkan [ROADMAP.md](ROADMAP.md) mencatat status dan rencana produk.
+Panduan proyek:
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): komponen, alur data dan batas sistem.
+- [DEVELOPMENT.md](DEVELOPMENT.md): kontrak storage, panduan perubahan fitur dan prioritas teknis.
+- [CONTRIBUTING.md](CONTRIBUTING.md): alur kontribusi dan verifikasi.
+- [DEPLOYMENT.md](DEPLOYMENT.md): build web dan Android serta checklist rilis.
+- [CHANGELOG.md](CHANGELOG.md): catatan perubahan.
+- [AGENT.md](AGENT.md): instruksi untuk agen pengembangan.
+
+[DESIGN.md](DESIGN.md) menjelaskan arah desain, sedangkan [ROADMAP.md](ROADMAP.md) mencatat status dan rencana produk.
 
 ## Android
 

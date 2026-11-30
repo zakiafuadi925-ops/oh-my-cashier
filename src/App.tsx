@@ -36,6 +36,12 @@ import { ReceiptModal } from './components/POS/ReceiptModal';
 import { ActivationModal } from './components/Settings/ActivationModal';
 import { safeLoad, safeSave, safeGet, safeSet } from './lib/storage';
 import { applyOrderInventory } from './domain/stock';
+import {
+  recordCompletedEqualSplit,
+  recordCustomerOrder,
+  recordOrderPayment,
+  reverseOrderPayment,
+} from './domain/finance';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('pos');
@@ -143,37 +149,12 @@ export const App: React.FC = () => {
 
     // 3. Update shift metrics
     if (activeShift.status === 'Open') {
-      setActiveShift((prev) => {
-        const isCash = newOrder.paymentMethod === 'Tunai';
-        const newCashSales = isCash ? prev.cashSales + newOrder.total : prev.cashSales;
-        const newNonCashSales = !isCash ? prev.nonCashSales + newOrder.total : prev.nonCashSales;
-        const newExpectedCash = isCash ? prev.expectedCash + newOrder.total : prev.expectedCash;
-
-        return {
-          ...prev,
-          cashSales: newCashSales,
-          nonCashSales: newNonCashSales,
-          expectedCash: newExpectedCash,
-        };
-      });
+      setActiveShift((prev) => recordOrderPayment(prev, newOrder));
     }
 
     // 4. Update customer loyalty if customer is attached
     if (newOrder.customer) {
-      setCustomers((prev) =>
-        prev.map((c) => {
-          if (c.id === newOrder.customer?.id) {
-            const addedPoints = Math.floor(newOrder.total / 10000); // 1 point per Rp 10.000
-            return {
-              ...c,
-              totalOrders: c.totalOrders + 1,
-              totalSpent: c.totalSpent + newOrder.total,
-              points: c.points + addedPoints,
-            };
-          }
-          return c;
-        })
-      );
+      setCustomers((prev) => recordCustomerOrder(prev, newOrder));
     }
   };
 
@@ -188,11 +169,7 @@ export const App: React.FC = () => {
 
     // Rollback shift if cash
     if (targetOrder.paymentMethod === 'Tunai' && activeShift.status === 'Open') {
-      setActiveShift((prev) => ({
-        ...prev,
-        cashSales: Math.max(0, prev.cashSales - targetOrder.total),
-        expectedCash: Math.max(0, prev.expectedCash - targetOrder.total),
-      }));
+      setActiveShift((prev) => reverseOrderPayment(prev, targetOrder));
     }
 
     // Set status to cancelled
@@ -358,18 +335,7 @@ export const App: React.FC = () => {
 
     // Update shift metrics
     if (activeShift.status === 'Open') {
-      setActiveShift((prev) => {
-        const isCash = paidOrder.paymentMethod === 'Tunai';
-        const newCashSales = isCash ? prev.cashSales + paidOrder.total : prev.cashSales;
-        const newNonCashSales = !isCash ? prev.nonCashSales + paidOrder.total : prev.nonCashSales;
-        const newExpectedCash = isCash ? prev.expectedCash + paidOrder.total : prev.expectedCash;
-        return {
-          ...prev,
-          cashSales: newCashSales,
-          nonCashSales: newNonCashSales,
-          expectedCash: newExpectedCash,
-        };
-      });
+      setActiveShift((prev) => recordOrderPayment(prev, paidOrder));
     }
   };
 
@@ -381,20 +347,7 @@ export const App: React.FC = () => {
 
     // If all guests paid, register total into shift
     if (updatedMasterOrder.status === 'Selesai' && activeShift.status === 'Open') {
-      const paidPersons = updatedMasterOrder.splitPayments || [];
-      const cashSum = paidPersons
-        .filter((p) => p.isPaid && p.paymentMethod === 'Tunai')
-        .reduce((sum, p) => sum + p.amount, 0);
-      const nonCashSum = paidPersons
-        .filter((p) => p.isPaid && p.paymentMethod !== 'Tunai')
-        .reduce((sum, p) => sum + p.amount, 0);
-
-      setActiveShift((prev) => ({
-        ...prev,
-        cashSales: prev.cashSales + cashSum,
-        nonCashSales: prev.nonCashSales + nonCashSum,
-        expectedCash: prev.expectedCash + cashSum,
-      }));
+      setActiveShift((prev) => recordCompletedEqualSplit(prev, updatedMasterOrder));
     }
   };
 

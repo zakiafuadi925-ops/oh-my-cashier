@@ -1,0 +1,55 @@
+import { Customer, Order, Shift } from '../types';
+
+export function recordOrderPayment(shift: Shift, order: Order): Shift {
+  const isCash = order.paymentMethod === 'Tunai';
+  return {
+    ...shift,
+    cashSales: isCash ? shift.cashSales + order.total : shift.cashSales,
+    nonCashSales: isCash ? shift.nonCashSales : shift.nonCashSales + order.total,
+    expectedCash: isCash ? shift.expectedCash + order.total : shift.expectedCash,
+  };
+}
+
+export function reverseOrderPayment(shift: Shift, order: Order): Shift {
+  if (order.paymentMethod !== 'Tunai') return shift;
+  return {
+    ...shift,
+    cashSales: Math.max(0, shift.cashSales - order.total),
+    expectedCash: Math.max(0, shift.expectedCash - order.total),
+  };
+}
+
+export function recordCompletedEqualSplit(shift: Shift, order: Order): Shift {
+  const paidPayments = (order.splitPayments ?? []).filter((payment) => payment.isPaid);
+  const cashSum = paidPayments
+    .filter((payment) => payment.paymentMethod === 'Tunai')
+    .reduce((sum, payment) => sum + payment.amount, 0);
+  const nonCashSum = paidPayments
+    .filter((payment) => payment.paymentMethod !== 'Tunai')
+    .reduce((sum, payment) => sum + payment.amount, 0);
+
+  return {
+    ...shift,
+    cashSales: shift.cashSales + cashSum,
+    nonCashSales: shift.nonCashSales + nonCashSum,
+    expectedCash: shift.expectedCash + cashSum,
+  };
+}
+
+export function recordCustomerOrder(customers: Customer[], order: Order): Customer[] {
+  if (!order.customer) return customers;
+
+  const customerId = order.customer.id;
+  const addedPoints = Math.floor(order.total / 10000);
+  return customers.map((customer) =>
+    customer.id === customerId
+      ? {
+          ...customer,
+          totalOrders: customer.totalOrders + 1,
+          totalSpent: customer.totalSpent + order.total,
+          points: customer.points + addedPoints,
+        }
+      : customer
+  );
+}
+

@@ -85,7 +85,7 @@ Untuk Android, setup awal memerlukan Android Studio/SDK dan `npx cap add android
 
 Daftar ini merupakan catatan analisis, bukan klaim bug yang sudah direproduksi:
 
-1. **Lanjutkan pemisahan operasi domain dari shell UI.** Perhitungan dampak stok order kini berada di `src/domain/stock.ts` dan dipakai saat order selesai, disimpan ke meja, atau di-void. `App.tsx` masih mengorkestrasi banyak efek samping transaksi; ekstraksi bertahap berikutnya dapat mencakup metrik shift dan loyalti.
+1. **Lanjutkan pemisahan operasi domain dari shell UI.** Dampak stok order berada di `src/domain/stock.ts`; pencatatan pembayaran shift dan loyalti berada di `src/domain/finance.ts`. Keduanya dipakai dari handler order di `App.tsx`. Shell masih mengorkestrasi efek samping lain seperti operasi meja, penutupan shift dan pelaporan.
 2. **Perkuat validasi dan migrasi.** Jalur fallback saat schema gagal mengembalikan data parse mentah. Pertimbangkan migrasi versi eksplisit, laporan error yang bisa dipulihkan, dan pengujian fixture data lama.
 3. **Tetapkan batas ukuran/retensi data lokal.** Riwayat order dan snapshot JSON terus berkembang dan `localStorage` memiliki kuota terbatas. Rencanakan retensi atau perpindahan ke IndexedDB sebelum menambah beban data.
 4. **Perjelas keamanan lokal.** PIN default dan penyimpanannya dapat dilihat di kode/storage; gunakan hanya sebagai gate UI lokal. Jangan menganggapnya otorisasi kuat untuk operasi bernilai tinggi.
