@@ -10,6 +10,9 @@ Perubahan dicatat berdasarkan versi paket dan pekerjaan yang diketahui. Tidak ad
 - Memperbarui README agar sesuai dengan dependency dan struktur aktual.
 - Memisahkan perhitungan dampak stok order ke `src/domain/stock.ts`.
 - Memisahkan pencatatan pembayaran shift dan pembaruan loyalti ke `src/domain/finance.ts`.
+- Menambahkan test otomatis Node.js untuk aturan domain stok, shift dan loyalti.
+- Menambahkan versi schema, validasi Zod untuk seluruh koleksi backup, serta kompatibilitas backup lama.
+- Memvalidasi ulang file dan snapshot lokal sebelum restore dan mempertahankan data split payment.
 - Menambahkan dokumen arsitektur, deployment, kontribusi, dan changelog.
 
 ## Versi paket saat ini

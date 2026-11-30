@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import {
+import type {
   Product,
   Customer,
   Order,
@@ -81,6 +81,16 @@ export const CartItemSchema = z.object({
   notes: z.string().optional(),
 });
 
+const SplitPaymentPersonSchema = z.object({
+  guestIndex: z.number().int().nonnegative(),
+  guestName: z.string(),
+  amount: z.number().nonnegative(),
+  paymentMethod: z.enum(['Tunai', 'QRIS', 'Debit', 'Transfer']),
+  isPaid: z.boolean(),
+  paidAt: z.string().optional(),
+  cashierName: z.string().optional(),
+});
+
 export const OrderSchema = z.object({
   id: z.string(),
   orderNumber: z.string(),
@@ -118,6 +128,7 @@ export const OrderSchema = z.object({
   parentOrderId: z.string().optional(),
   splitBillType: z.enum(['per_item', 'equal']).optional(),
   splitBillPart: z.string().optional(),
+  splitPayments: z.array(SplitPaymentPersonSchema).optional(),
 });
 
 export const IngredientSchema = z.object({
@@ -139,7 +150,7 @@ export const ShiftCashEntrySchema = z.object({
   time: z.string(),
   type: z.enum(['Kas Masuk', 'Kas Keluar']),
   amount: z.number().nonnegative(),
-  reason: z.string().optional(),
+  reason: z.string().default(''),
 });
 
 export const ShiftSchema = z.object({
@@ -163,12 +174,12 @@ export const StoreSettingsSchema = z.object({
   storeName: z.string().max(200).default('Oh My Cashier Cafe & Resto'),
   branchName: z.string().max(200).default('Outlet Utama'),
   address: z.string().max(500).default(''),
-  phone: z.string().max(50).optional(),
+  phone: z.string().max(50).default(''),
   taxRate: z.number().default(11),
   enableTax: z.boolean().default(false),
   serviceRate: z.number().default(0),
   enableService: z.boolean().default(false),
-  receiptFooter: z.string().max(500).optional(),
+  receiptFooter: z.string().max(500).default(''),
   paperWidth: z.enum(['58mm', '80mm']).default('58mm'),
   printerType: z.enum(['ESC/POS', 'TSPL']).default('ESC/POS'),
   currencySymbol: z.string().default('Rp'),

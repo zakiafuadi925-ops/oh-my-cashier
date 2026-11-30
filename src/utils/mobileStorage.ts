@@ -1,4 +1,4 @@
-import {
+import type {
   OhMyCashierBackupData,
   Product,
   Customer,
@@ -8,9 +8,30 @@ import {
   StoreSettings,
   LocalSnapshot,
 } from '../types';
+import { z } from 'zod';
+import {
+  CustomerSchema,
+  IngredientSchema,
+  OrderSchema,
+  ProductSchema,
+  ShiftSchema,
+  StoreSettingsSchema,
+} from '../lib/storage.ts';
 
 const SNAPSHOTS_STORAGE_KEY = 'omc_local_snapshots';
 const MAX_SNAPSHOTS = 8;
+export const BACKUP_SCHEMA_VERSION = 1;
+const MAX_BACKUP_SIZE_BYTES = 15 * 1024 * 1024;
+
+const BackupDataSchema = z.object({
+  products: z.array(ProductSchema),
+  categories: z.array(z.string()),
+  customers: z.array(CustomerSchema),
+  ingredients: z.array(IngredientSchema),
+  orders: z.array(OrderSchema),
+  shift: ShiftSchema,
+  settings: StoreSettingsSchema,
+});
 
 /**
  * Constructs a standardized OhMyCashierBackupData payload with complete metadata.
@@ -29,6 +50,7 @@ export function buildBackupPayload(params: {
   return {
     app: 'Oh My Cashier',
     version: '1.26.6',
+    schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     metadata: {
       storeName: settings.storeName || 'Oh My Cashier',
@@ -273,6 +295,10 @@ export function validateBackupJson(rawJson: string): {
     return { valid: false, error: 'Format berkas kosong atau tidak terbaca.' };
   }
 
+  if (new TextEncoder().encode(rawJson).length > MAX_BACKUP_SIZE_BYTES) {
+    return { valid: false, error: 'Ukuran berkas cadangan melebihi batas 15 MB.' };
+  }
+
   // Prototype pollution defense
   if (
     rawJson.includes('"__proto__"') ||
@@ -293,27 +319,59 @@ export function validateBackupJson(rawJson: string): {
     }
 
     // Support both Oh My Cashier and legacy Kasgo format
-    const isOhMyCashier = parsed.app === 'Oh My Cashier' || parsed.app === 'Kasgo POS';
-    const hasData = parsed.data && typeof parsed.data === 'object';
-
-    if (!isOhMyCashier && !hasData) {
+    const isSupportedApp = parsed.app === 'Oh My Cashier' || parsed.app === 'Kasgo POS';
+    if (!isSupportedApp || !parsed.data || typeof parsed.data !== 'object') {
       return {
         valid: false,
         error: 'Berkas JSON bukan merupakan berkas cadangan valid dari Oh My Cashier.',
       };
     }
 
-    const products = Array.isArray(parsed.data?.products) ? parsed.data.products : [];
-    const categories = Array.isArray(parsed.data?.categories) ? parsed.data.categories : [];
-    const customers = Array.isArray(parsed.data?.customers) ? parsed.data.customers : [];
-    const ingredients = Array.isArray(parsed.data?.ingredients) ? parsed.data.ingredients : [];
-    const orders = Array.isArray(parsed.data?.orders) ? parsed.data.orders : [];
-    const shift = parsed.data?.shift || null;
-    const settings = parsed.data?.settings || {};
+    const sourceSchemaVersion = parsed.schemaVersion ?? 0;
+    if (!Number.isInteger(sourceSchemaVersion) || sourceSchemaVersion < 0) {
+      return { valid: false, error: 'Versi schema berkas cadangan tidak valid.' };
+    }
+    if (sourceSchemaVersion > BACKUP_SCHEMA_VERSION) {
+      return {
+        valid: false,
+        error: `Berkas menggunakan schema versi ${sourceSchemaVersion}, sedangkan aplikasi ini mendukung hingga versi ${BACKUP_SCHEMA_VERSION}.`,
+      };
+    }
+
+    // Older exports may omit shift/settings; migrate those fields with safe defaults.
+    const sourceData = {
+      ...parsed.data,
+      shift: parsed.data.shift ?? {
+        id: 'shift-restored',
+        cashierName: 'Kasir',
+        startTime: new Date().toISOString(),
+        initialCash: 0,
+        cashSales: 0,
+        nonCashSales: 0,
+        cashIn: 0,
+        cashOut: 0,
+        expectedCash: 0,
+        status: 'Open',
+        entries: [],
+      },
+      settings: parsed.data.settings ?? {},
+    };
+    const validation = BackupDataSchema.safeParse(sourceData);
+    if (!validation.success) {
+      const issue = validation.error.issues[0];
+      const path = issue?.path.join('.') || 'data';
+      return {
+        valid: false,
+        error: `Data cadangan tidak valid pada "${path}": ${issue?.message || 'nilai tidak sesuai schema.'}`,
+      };
+    }
+
+    const { products, categories, customers, ingredients, orders, shift, settings } = validation.data;
 
     const normalizedBackup: OhMyCashierBackupData = {
       app: 'Oh My Cashier',
       version: typeof parsed.version === 'string' ? parsed.version : '1.26.6',
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       exportedAt:
         typeof parsed.exportedAt === 'string' ? parsed.exportedAt : new Date().toISOString(),
       metadata: {
@@ -331,19 +389,7 @@ export function validateBackupJson(rawJson: string): {
         customers,
         ingredients,
         orders,
-        shift: shift || {
-          id: 'shift-restored',
-          cashierName: 'Kasir',
-          startTime: new Date().toISOString(),
-          initialCash: 0,
-          cashSales: 0,
-          nonCashSales: 0,
-          cashIn: 0,
-          cashOut: 0,
-          expectedCash: 0,
-          status: 'Open',
-          entries: [],
-        },
+        shift,
         settings,
       },
     };

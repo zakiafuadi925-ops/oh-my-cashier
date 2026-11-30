@@ -1,4 +1,4 @@
-import { Customer, Order, Shift } from '../types';
+import type { Customer, Order, Shift } from '../types';
 
 export function recordOrderPayment(shift: Shift, order: Order): Shift {
   const isCash = order.paymentMethod === 'Tunai';

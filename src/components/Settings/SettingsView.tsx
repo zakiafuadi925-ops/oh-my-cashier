@@ -182,7 +182,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleRestoreSnapshot = (snapshot: LocalSnapshot) => {
-    setPendingRestoreData(snapshot.backup);
+    const validation = validateBackupJson(JSON.stringify(snapshot.backup));
+    if (!validation.valid || !validation.data) {
+      setImportError(validation.error || 'Snapshot lokal tidak valid.');
+      playSound('beep');
+      return;
+    }
+    setImportError(null);
+    setPendingRestoreData(validation.data);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -218,6 +225,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleConfirmRestore = (restoreData: OhMyCashierBackupData) => {
+    const validation = validateBackupJson(JSON.stringify(restoreData));
+    if (!validation.valid || !validation.data) {
+      setImportError(validation.error || 'Data cadangan tidak valid.');
+      playSound('beep');
+      return;
+    }
+    const validatedBackup = validation.data;
+
     if (onRestoreFullDatabase) {
       // Auto-save a safety snapshot of current data before overwriting
       try {
@@ -228,8 +243,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         console.warn('Failed to take pre-restore snapshot:', e);
       }
 
-      onRestoreFullDatabase(restoreData);
-      setFormData(restoreData.data.settings || formData);
+      onRestoreFullDatabase(validatedBackup);
+      setFormData(validatedBackup.data.settings);
+      setImportError(null);
       playSound('chime_ready');
       showToast('Seluruh basis data berhasil dipulihkan dari berkas .json!');
     }

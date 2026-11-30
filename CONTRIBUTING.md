@@ -35,10 +35,11 @@ Jangan mengubah perilaku pembulatan atau total tagihan tanpa meninjau split bill
 
 Script yang tersedia saat ini:
 
+- `npm test`: menjalankan test domain dengan Node.js `node:test`.
 - `npm run lint`: pemeriksaan tipe TypeScript, bukan ESLint.
 - `npm run build`: pemeriksaan tipe TypeScript dan build Vite.
 
-Belum ada script test otomatis yang didefinisikan di `package.json`. Jalankan verifikasi yang relevan dengan perubahan dan tuliskan perintah serta hasilnya di ringkasan kontribusi. Untuk integrasi perangkat keras, sertakan hasil uji pada runtime/perangkat target bila tersedia.
+Test otomatis saat ini mencakup beberapa aturan stok, pembayaran shift dan loyalti. Jalankan verifikasi yang relevan dengan perubahan dan tuliskan perintah serta hasilnya di ringkasan kontribusi. Untuk integrasi perangkat keras, sertakan hasil uji pada runtime/perangkat target bila tersedia.
 
 ## Pull request
 

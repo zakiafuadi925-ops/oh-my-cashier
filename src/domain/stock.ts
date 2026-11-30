@@ -1,4 +1,4 @@
-import { Ingredient, Order, Product } from '../types';
+import type { Ingredient, Order, Product } from '../types';
 
 export interface InventoryState {
   products: Product[];

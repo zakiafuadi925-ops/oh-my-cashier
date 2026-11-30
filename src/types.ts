@@ -164,6 +164,7 @@ export interface StoreSettings {
 export interface OhMyCashierBackupData {
   app: string;
   version: string;
+  schemaVersion: number;
   exportedAt: string;
   metadata: {
     storeName: string;

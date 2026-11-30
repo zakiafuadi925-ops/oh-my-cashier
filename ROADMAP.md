@@ -26,9 +26,10 @@ Fondasi aktual:
 
 ### 1.1 Uji otomatis untuk aturan bisnis
 
-- [ ] Tambahkan framework test yang sesuai dengan Vite/TypeScript.
-- [ ] Uji fungsi stok: deduksi resep, stok batas nol, bahan tidak ditemukan, pemulihan void.
-- [ ] Uji metrik shift: tunai, non-tunai, reversal void dan split payment.
+- [x] Tambahkan test runner ringan berbasis Node.js `node:test`.
+- [x] Uji fungsi stok: deduksi resep, stok batas nol, bahan tidak ditemukan, dan pemulihan stok.
+- [x] Uji metrik shift: tunai, non-tunai, reversal tunai, dan split payment.
+- [x] Uji pembaruan loyalti dan poin pelanggan.
 - [ ] Uji total, pajak, pembulatan, diskon, biaya layanan, ongkir dan pembagian sisa split bill.
 - [ ] Uji migrasi storage dengan fixture data dari key lama dan field opsional yang tidak ada.
 
@@ -36,13 +37,14 @@ Fondasi aktual:
 
 ### 1.2 Kuatkan validasi, backup dan restore
 
-- [ ] Tambahkan versi schema pada format backup dan strategi migrasi eksplisit.
-- [ ] Validasi semua koleksi sebelum restore; tampilkan error yang jelas dan jangan menerapkan backup parsial yang tidak valid tanpa konfirmasi UI yang tepat.
+- [x] Tambahkan versi schema pada backup baru dan migrasikan backup lama tanpa versi.
+- [x] Validasi koleksi produk, kategori, pelanggan, bahan, order, shift dan pengaturan sebelum restore; tampilkan lokasi field yang tidak valid.
+- [x] Validasi ulang file dan snapshot tepat sebelum restore agar payload tidak valid tidak diterapkan.
 - [ ] Tinjau penanganan schema gagal di `safeLoad`/ `safeSave`; hindari meneruskan data rusak seolah sudah tervalidasi.
-- [ ] Pastikan semua field persisten tercakup dalam ekspor dan pulih setelah impor.
-- [ ] Tambahkan metadata waktu dan versi app/schema secara konsisten.
+- [x] Tambahkan versi aplikasi, versi schema, waktu ekspor dan jumlah koleksi pada backup.
+- [x] Pertahankan data split payment ketika backup divalidasi dan dipulihkan.
 
-**Selesai bila:** backup lama punya jalur kompatibilitas terdokumentasi, restore invalid tidak menimpa data berjalan, dan skenario ini tercakup test.
+**Selesai bila:** backup lama punya jalur kompatibilitas terdokumentasi, restore invalid tidak menimpa data berjalan, dan penanganan data storage rusak telah ditetapkan serta diuji.
 
 ### 1.3 Pecah orkestrasi transaksi dari App
 
@@ -97,7 +99,7 @@ Fondasi aktual:
 
 | Urutan | Pekerjaan | Alasan |
 | --- | --- | --- |
-| 1 | Test helper domain stok/keuangan | Mengurangi risiko pada transaksi dan void |
+| 1 | Lengkapi test domain stok/keuangan dan tambahkan test total/migrasi | Mengurangi risiko pada transaksi dan void |
 | 2 | Validasi serta versi backup/restore | Melindungi data lokal sebelum perubahan schema |
 | 3 | Refaktor status meja dan lifecycle order | Mengurangi duplikasi efek samping |
 | 4 | Validasi Android dan hardware | Membuktikan kesiapan rilis pada target nyata |

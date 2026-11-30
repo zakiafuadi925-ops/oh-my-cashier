@@ -26,6 +26,7 @@ Perintah yang tersedia:
 | `npm run dev` | Menjalankan server pengembangan |
 | `npm run build` | Memeriksa TypeScript dan membangun aplikasi web ke `dist/` |
 | `npm run lint` | Memeriksa tipe TypeScript (`tsc --noEmit`) |
+| `npm test` | Menjalankan test domain menggunakan Node.js test runner |
 | `npm run preview` | Menyajikan hasil build secara lokal |
 | `npm run cap:sync` | Menyinkronkan proyek Capacitor yang sudah ada |
 | `npm run cap:build` | Build web lalu sinkronisasi Capacitor |
