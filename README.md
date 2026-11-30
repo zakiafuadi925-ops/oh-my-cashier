@@ -7,6 +7,7 @@ Oh My Cashier (OMC) adalah aplikasi POS F&B berbasis React dan TypeScript, denga
 - React 18, TypeScript 5, Vite 6
 - Tailwind CSS 3
 - Capacitor 8 (Android)
+- Node.js, Express 5, MongoDB Node.js Driver untuk API backend
 - Zod untuk validasi struktur penyimpanan
 - `localStorage` browser sebagai penyimpanan utama
 
@@ -18,15 +19,17 @@ npm run dev
 ```
 
 Buka alamat yang ditampilkan oleh Vite (konfigurasi proyek memakai port `3000`).
+Untuk menjalankan API backend lokal, siapkan `MONGODB_URI` di `.env` berdasarkan [.env.example](.env.example), lalu jalankan `npm run server` di terminal lain.
 
 Perintah yang tersedia:
 
 | Perintah | Fungsi |
 | --- | --- |
 | `npm run dev` | Menjalankan server pengembangan |
-| `npm run build` | Memeriksa TypeScript dan membangun aplikasi web ke `dist/` |
-| `npm run lint` | Memeriksa tipe TypeScript (`tsc --noEmit`) |
+| `npm run build` | Memeriksa tipe frontend dan backend, lalu membangun web ke `dist/` |
+| `npm run lint` | Memeriksa tipe frontend dan backend |
 | `npm test` | Menjalankan test domain menggunakan Node.js test runner |
+| `npm run server` | Menjalankan API MongoDB pada `127.0.0.1:3100` |
 | `npm run preview` | Menyajikan hasil build secara lokal |
 | `npm run cap:sync` | Menyinkronkan proyek Capacitor yang sudah ada |
 | `npm run cap:build` | Build web lalu sinkronisasi Capacitor |
@@ -65,4 +68,4 @@ Konfigurasi Capacitor menggunakan `dist/` sebagai `webDir` dan application ID `c
 
 ## Batasan penting
 
-Data disimpan di browser/perangkat yang sedang digunakan. Penyimpanan ini tidak menyinkronkan beberapa perangkat dan bukan pengganti backup. Backup/restore JSON tersedia di aplikasi; lakukan backup sebelum perubahan besar atau perpindahan perangkat. Detail keamanan dan batasan data lokal dijelaskan di [DEVELOPMENT.md](DEVELOPMENT.md).
+UI aplikasi saat ini tetap memakai `localStorage`; backend menyediakan API MongoDB untuk backup per outlet, tetapi sinkronisasi otomatis UI ke API belum dihubungkan. Penyimpanan browser tidak menyinkronkan beberapa perangkat dan bukan pengganti backup. Lihat [DEPLOYMENT.md](DEPLOYMENT.md) untuk API, autentikasi, dan batasan konfigurasi.

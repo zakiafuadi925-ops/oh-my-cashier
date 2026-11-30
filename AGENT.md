@@ -7,7 +7,7 @@ Baca panduan ini sebelum mengubah kode di repositori.
 - Aplikasi POS F&B satu halaman menggunakan React 18, TypeScript, Vite 6, Tailwind CSS 3, Zod, dan Capacitor 8.
 - `src/App.tsx` mengatur navigasi tab dan state lintas fitur.
 - Operasi domain yang sudah dipisah berada di `src/domain/` (saat ini stok dan keuangan).
-- Data utama berada di `localStorage` pada perangkat/browser. Tidak ada backend atau sinkronisasi multi-perangkat dalam implementasi saat ini.
+- UI menyimpan data utama di `localStorage`. API opsional di `server/index.ts` menyimpan/mengambil backup per outlet di MongoDB; UI belum tersambung untuk sinkronisasi otomatis.
 - Struktur modul, key penyimpanan, perintah pengembangan, serta prioritas teknis tercatat di `DEVELOPMENT.md`.
 
 ## Aturan perubahan
@@ -20,13 +20,15 @@ Baca panduan ini sebelum mengubah kode di repositori.
 6. Pertahankan tampilan responsif dan dukungan area aman Android. Pertimbangkan alur sentuh, cetak, kamera/barcode, dan share bila perubahan menyentuh kemampuan tersebut.
 7. Jangan mengklaim dukungan backend, keamanan server, sinkronisasi perangkat, atau integrasi perangkat keras yang belum diterapkan dan diverifikasi.
 8. Jangan membaca, menyalin, atau memasukkan rahasia dari `.env` ke dokumentasi, log, atau output.
-9. Perbarui dokumentasi terkait ketika arsitektur, perintah, atau kemampuan produk berubah. Selaraskan klaim dengan kode aktual.
+9. `MONGODB_URI` hanya boleh digunakan pada proses server. Jangan mengeksposnya melalui `VITE_*`, bundle frontend, atau response API.
+10. Perbarui dokumentasi terkait ketika arsitektur, perintah, atau kemampuan produk berubah. Selaraskan klaim dengan kode aktual.
 
 ## Perintah proyek
 
 - `npm run dev`: server pengembangan Vite pada port 3000.
-- `npm run lint`: pemeriksaan tipe TypeScript (`tsc --noEmit`), bukan ESLint.
-- `npm run build`: pemeriksaan TypeScript lalu build Vite ke `dist/`.
+- `npm run lint`: pemeriksaan tipe frontend dan backend, bukan ESLint.
+- `npm run build`: memeriksa tipe frontend/backend lalu build Vite ke `dist/`.
+- `npm run server`: menjalankan API MongoDB dari konfigurasi environment server.
 - `npm run cap:build`: build web dan sinkronisasi Capacitor.
 - `npm run cap:android`: buka proyek Android di Android Studio; memerlukan platform Android yang sudah tersedia.
 

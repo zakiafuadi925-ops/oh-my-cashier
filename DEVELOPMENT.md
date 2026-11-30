@@ -6,9 +6,9 @@ Dokumen ini merangkum implementasi yang ada di repositori saat ini. Ini menjadi 
 
 - Aplikasi satu halaman React 18 + TypeScript, dibangun dengan Vite 6.
 - `src/App.tsx` adalah shell dan koordinator state lintas fitur. Navigasi tab diatur oleh komponen Sidebar, bukan router URL.
-- Data bisnis utama disimpan di `localStorage` browser. Tidak ada server API atau sinkronisasi multi-perangkat pada kode yang ditinjau.
+- UI masih menyimpan data bisnis di `localStorage`. API opsional di `server/index.ts` dapat menyimpan/mengambil backup outlet di MongoDB, tetapi UI belum tersambung untuk sinkronisasi otomatis.
 - Capacitor dikonfigurasi untuk Android, tetapi keberadaan platform native perlu dicek pada checkout masing-masing.
-- `npm run build` menjalankan pemeriksaan TypeScript lalu Vite build. `npm run lint` hanya menjalankan `tsc --noEmit`; belum ada script test atau lint ESLint pada `package.json`.
+- `npm run build` memeriksa tipe frontend/backend lalu menjalankan Vite build. `npm run lint` memeriksa tipe; belum ada lint ESLint pada `package.json`.
 
 ## Peta modul
 
@@ -20,6 +20,7 @@ Dokumen ini merangkum implementasi yang ada di repositori saat ini. Ini menjadi 
 | `src/lib/storage.ts` | Schema Zod, validasi dan migrasi nama key localStorage |
 | `src/utils/mobileStorage.ts` | Ekspor/impor JSON, snapshot lokal, validasi backup, jalur berbagi/unduh mobile |
 | `src/utils/license.ts` | Informasi lisensi lokal dan aktivasi |
+| `server/index.ts` | API backup outlet berbasis Express dan MongoDB |
 | `src/components/POS/` | POS, pembayaran, pre-bill, varian, struk |
 | `src/components/Tables/` | Meja, pindah/gabung meja, split bill |
 | `src/components/Kitchen/` | KDS, tiket dapur, label cup |

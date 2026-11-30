@@ -9,6 +9,31 @@ Panduan ini menjelaskan build dari konfigurasi proyek saat ini. Hosting web dan 
 - Untuk Android: Android Studio, Android SDK, dan toolchain Gradle/JDK yang cocok dengan Capacitor Android.
 - Jangan masukkan secret ke bundle frontend: nilai yang dikompilasi ke aplikasi web dapat dibaca pengguna.
 
+## API backend MongoDB
+
+Salin `.env.example` menjadi `.env` dan isi `MONGODB_URI` pada environment server. File `.env` tidak boleh dimasukkan ke Git. `MONGODB_DB` dapat dipakai untuk memilih database secara eksplisit; jika tidak disetel, driver memakai database yang ada pada URI.
+
+Jalankan API pada terminal terpisah:
+
+```bash
+npm run server
+```
+
+Secara default server hanya bind ke `127.0.0.1:3100`. Endpoint `GET /healthz` memeriksa koneksi database tanpa mengembalikan URI atau detail kredensial. Backend berjalan terpisah dari Vite dev server.
+
+Endpoint yang tersedia:
+
+| Method | Path | Fungsi |
+| --- | --- | --- |
+| `GET` | `/api/v1/stores/:storeId/backup` | Membaca backup dan revision; outlet baru mengembalikan `backup: null`, `revision: 0` |
+| `PUT` | `/api/v1/stores/:storeId/backup` | Menyimpan backup tervalidasi; body berisi `{ "expectedRevision": 0, "backup": { ... } }` |
+
+Setiap save harus menyertakan revision yang didapat dari GET. Server menaikkan revision saat berhasil dan mengembalikan `409` jika ada perubahan bersamaan. `storeId` hanya menerima huruf, angka, `_` dan `-`.
+
+Untuk mengakses dari jaringan selain localhost, set `API_HOST=0.0.0.0` dan `API_TOKEN` acak minimal 32 karakter. Request API wajib mengirim `Authorization: Bearer <API_TOKEN>`. Letakkan server di balik reverse proxy HTTPS, batasi akses jaringan dan hak user MongoDB ke database yang diperlukan. Backup dapat berisi PIN supervisor dan data pelanggan, jadi batasi pembaca database dan log. Jangan menaruh URI/token MongoDB di variabel `VITE_*` atau source frontend.
+
+**Batas integrasi saat ini:** API telah dapat menyimpan dan membaca backup, tetapi UI React belum melakukan sinkronisasi otomatis dengannya. UI masih memakai `localStorage`; tahap sinkronisasi memerlukan autentikasi pengguna/perangkat dan strategi konflik yang lebih lengkap.
+
 ## Build web
 
 Dari root repository:

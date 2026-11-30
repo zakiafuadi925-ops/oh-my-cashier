@@ -13,6 +13,7 @@ Perubahan dicatat berdasarkan versi paket dan pekerjaan yang diketahui. Tidak ad
 - Menambahkan test otomatis Node.js untuk aturan domain stok, shift dan loyalti.
 - Menambahkan versi schema, validasi Zod untuk seluruh koleksi backup, serta kompatibilitas backup lama.
 - Memvalidasi ulang file dan snapshot lokal sebelum restore dan mempertahankan data split payment.
+- Menambahkan API Express untuk menyimpan dan mengambil backup outlet di MongoDB dengan pemeriksaan revision.
 - Menambahkan dokumen arsitektur, deployment, kontribusi, dan changelog.
 
 ## Versi paket saat ini
