@@ -7,7 +7,7 @@ Baca panduan ini sebelum mengubah kode di repositori.
 - Aplikasi POS F&B satu halaman menggunakan React 18, TypeScript, Vite 6, Tailwind CSS 3, Zod, dan Capacitor 8.
 - `src/App.tsx` mengatur navigasi tab dan state lintas fitur.
 - Operasi domain yang sudah dipisah berada di `src/domain/` (saat ini stok dan keuangan).
-- UI menyimpan data utama di `localStorage`. API opsional di `server/index.ts` menyimpan/mengambil backup per outlet di MongoDB; UI belum tersambung untuk sinkronisasi otomatis.
+- UI menyimpan data transaksi di `localStorage`. API opsional di `server/index.ts` menyimpan/mengambil backup per outlet di MongoDB; Settings mendukung transfer backup manual, tanpa sinkronisasi transaksi otomatis.
 - Struktur modul, key penyimpanan, perintah pengembangan, serta prioritas teknis tercatat di `DEVELOPMENT.md`.
 
 ## Aturan perubahan

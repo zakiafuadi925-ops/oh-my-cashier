@@ -68,4 +68,4 @@ Konfigurasi Capacitor menggunakan `dist/` sebagai `webDir` dan application ID `c
 
 ## Batasan penting
 
-UI aplikasi saat ini tetap memakai `localStorage`; backend menyediakan API MongoDB untuk backup per outlet, tetapi sinkronisasi otomatis UI ke API belum dihubungkan. Penyimpanan browser tidak menyinkronkan beberapa perangkat dan bukan pengganti backup. Lihat [DEPLOYMENT.md](DEPLOYMENT.md) untuk API, autentikasi, dan batasan konfigurasi.
+UI tetap memakai `localStorage` untuk transaksi aktif. Pengaturan menyediakan transfer backup manual ke/dari API MongoDB per outlet; sinkronisasi otomatis belum tersedia. Lihat [DEPLOYMENT.md](DEPLOYMENT.md) untuk API, autentikasi, dan batasan konfigurasi.

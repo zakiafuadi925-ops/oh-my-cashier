@@ -11,6 +11,10 @@ const mongoDatabase = process.env.MONGODB_DB?.trim();
 const host = process.env.API_HOST?.trim() || '127.0.0.1';
 const port = Number(process.env.API_PORT || 3100);
 const apiToken = process.env.API_TOKEN || '';
+const allowedOrigins = (process.env.API_CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,https://localhost,capacitor://localhost')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
 
 if (!mongoUri) {
   throw new Error('MONGODB_URI wajib diatur di environment server.');
@@ -61,6 +65,24 @@ function authenticate(req: Request, res: Response, next: NextFunction) {
 const app = express();
 app.disable('x-powered-by');
 app.use(express.json({ limit: '15mb', strict: true }));
+app.use((req, res, next) => {
+  const origin = req.header('origin');
+  if (origin && !allowedOrigins.includes(origin)) {
+    res.status(403).json({ error: 'Origin tidak diizinkan.' });
+    return;
+  }
+  if (origin) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  if (req.method === 'OPTIONS') {
+    res.sendStatus(204);
+    return;
+  }
+  next();
+});
 
 app.get('/healthz', async (_req, res) => {
   try {

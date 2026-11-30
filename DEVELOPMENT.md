@@ -6,7 +6,7 @@ Dokumen ini merangkum implementasi yang ada di repositori saat ini. Ini menjadi 
 
 - Aplikasi satu halaman React 18 + TypeScript, dibangun dengan Vite 6.
 - `src/App.tsx` adalah shell dan koordinator state lintas fitur. Navigasi tab diatur oleh komponen Sidebar, bukan router URL.
-- UI masih menyimpan data bisnis di `localStorage`. API opsional di `server/index.ts` dapat menyimpan/mengambil backup outlet di MongoDB, tetapi UI belum tersambung untuk sinkronisasi otomatis.
+- UI masih menyimpan transaksi di `localStorage`. Settings dapat mentransfer backup manual melalui API opsional di `server/index.ts`; sinkronisasi transaksi otomatis belum tersedia.
 - Capacitor dikonfigurasi untuk Android, tetapi keberadaan platform native perlu dicek pada checkout masing-masing.
 - `npm run build` memeriksa tipe frontend/backend lalu menjalankan Vite build. `npm run lint` memeriksa tipe; belum ada lint ESLint pada `package.json`.
 

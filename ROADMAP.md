@@ -81,7 +81,8 @@ Fondasi aktual:
 ## Tahap 4 — Sinkronisasi multi-perangkat (eksplorasi setelah tahap sebelumnya)
 
 - [x] Sediakan API backend awal untuk menyimpan dan mengambil backup outlet di MongoDB dengan revision check.
-- [ ] Hubungkan UI ke API melalui alur konfigurasi endpoint dan autentikasi yang aman; UI masih menggunakan storage lokal.
+- [x] Tambahkan transfer backup manual dari UI, preview restore server, input token sementara, dan konfirmasi saat overwrite.
+- [ ] Sinkronkan transaksi otomatis dari storage lokal ke server setelah rancangan auth pengguna dan konflik data disetujui.
 - [ ] Definisikan kebutuhan bisnis: akun, jumlah outlet/perangkat, siapa yang boleh mengakses data, dan data apa yang perlu dibagi.
 - [ ] Pilih arsitektur backend dan autentikasi; dokumentasikan model ancaman dan privasi.
 - [ ] Rancang ID global, audit log, konflik edit, idempotency transaksi dan perilaku offline/online.

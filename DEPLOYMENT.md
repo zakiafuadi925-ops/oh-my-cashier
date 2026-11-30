@@ -30,9 +30,9 @@ Endpoint yang tersedia:
 
 Setiap save harus menyertakan revision yang didapat dari GET. Server menaikkan revision saat berhasil dan mengembalikan `409` jika ada perubahan bersamaan. `storeId` hanya menerima huruf, angka, `_` dan `-`.
 
-Untuk mengakses dari jaringan selain localhost, set `API_HOST=0.0.0.0` dan `API_TOKEN` acak minimal 32 karakter. Request API wajib mengirim `Authorization: Bearer <API_TOKEN>`. Letakkan server di balik reverse proxy HTTPS, batasi akses jaringan dan hak user MongoDB ke database yang diperlukan. Backup dapat berisi PIN supervisor dan data pelanggan, jadi batasi pembaca database dan log. Jangan menaruh URI/token MongoDB di variabel `VITE_*` atau source frontend.
+Untuk mengakses dari jaringan selain localhost, set `API_HOST=0.0.0.0`, `API_TOKEN` acak minimal 32 karakter, dan `API_CORS_ORIGINS` ke origin aplikasi yang tepat (pisahkan dengan koma). Request API wajib mengirim `Authorization: Bearer <API_TOKEN>`. UI meminta token ketika Settings dibuka dan hanya menyimpannya di memori halaman. Letakkan server di balik reverse proxy HTTPS, batasi akses jaringan dan hak user MongoDB ke database yang diperlukan. Backup dapat berisi PIN supervisor dan data pelanggan, jadi batasi pembaca database dan log. Jangan menaruh URI/token MongoDB di variabel `VITE_*` atau source frontend.
 
-**Batas integrasi saat ini:** API telah dapat menyimpan dan membaca backup, tetapi UI React belum melakukan sinkronisasi otomatis dengannya. UI masih memakai `localStorage`; tahap sinkronisasi memerlukan autentikasi pengguna/perangkat dan strategi konflik yang lebih lengkap.
+UI dapat memeriksa koneksi/revision, memuat backup server melalui preview restore, dan mengunggah backup perangkat dengan konfirmasi overwrite. Ini sinkronisasi manual backup; data transaksi aktif tetap memakai `localStorage`. Sinkronisasi otomatis dan autentikasi pengguna/perangkat masih memerlukan desain konflik yang lebih lengkap.
 
 ## Build web
 
@@ -76,7 +76,7 @@ Aplikasi menggunakan ID `com.ohmycashier.pos`. Jangan mengubah ID setelah distri
 
 ## Data dan konfigurasi runtime
 
-Data bisnis disimpan di `localStorage` pada origin web atau instalasi aplikasi. Deploy web dengan origin berbeda dapat menghasilkan storage terpisah; backup dan restore JSON dapat dipakai untuk memindahkan data. Tidak ada migrasi data otomatis lintas domain atau sinkronisasi server.
+Data transaksi aktif masih disimpan di `localStorage` pada origin web atau instalasi aplikasi. Deploy web dengan origin berbeda dapat menghasilkan storage terpisah; backup JSON dapat dipindahkan manual melalui UI/API. Belum ada sinkronisasi transaksi otomatis lintas domain/perangkat.
 
 Sebelum mengganti origin, memperbarui aplikasi native, atau melakukan operasi yang berpotensi menghapus storage:
 

@@ -80,6 +80,40 @@ interface SettingsViewProps {
   onThemeChange?: (newTheme: AppTheme) => void;
 }
 
+async function requestApi(
+  endpoint: string,
+  path: string,
+  token: string,
+  init: RequestInit = {},
+) {
+  const base = endpoint.trim().replace(/\/+$/, '');
+  let baseUrl: URL;
+  try {
+    baseUrl = new URL(base);
+  } catch {
+    throw new Error('Alamat API harus berupa URL lengkap, misalnya https://pos.example.com.');
+  }
+  if (!['http:', 'https:'].includes(baseUrl.protocol)) {
+    throw new Error('API harus memakai HTTP atau HTTPS.');
+  }
+  if (baseUrl.pathname !== '/' || baseUrl.search || baseUrl.hash) {
+    throw new Error('Masukkan origin API saja tanpa path, query, atau fragment.');
+  }
+  const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname);
+  if (token && baseUrl.protocol !== 'https:' && !isLoopback) {
+    throw new Error('Token hanya boleh dikirim melalui HTTPS untuk server non-lokal.');
+  }
+
+  const headers = new Headers(init.headers);
+  if (token.trim()) headers.set('Authorization', `Bearer ${token.trim()}`);
+  const response = await fetch(`${base}${path}`, { ...init, headers });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(result.error || `Permintaan API gagal (HTTP ${response.status}).`);
+  }
+  return result;
+}
+
 export const SettingsView: React.FC<SettingsViewProps> = ({
   settings,
   onUpdateSettings,
@@ -111,6 +145,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [localSnapshots, setLocalSnapshots] = useState<LocalSnapshot[]>(() => getLocalSnapshots());
   const [isExporting, setIsExporting] = useState(false);
+  const [apiEndpoint, setApiEndpoint] = useState('http://127.0.0.1:3100');
+  const [apiStoreId, setApiStoreId] = useState('outlet-utama');
+  const [apiToken, setApiToken] = useState('');
+  const [apiStatus, setApiStatus] = useState('Belum terhubung');
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [remoteRevision, setRemoteRevision] = useState<number | null>(null);
+  const [remoteBackup, setRemoteBackup] = useState<unknown>(null);
+  const [overwriteApproved, setOverwriteApproved] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -127,6 +169,108 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       activeShift,
       settings: formData,
     });
+  };
+
+  const getRemotePath = () => {
+    const storeId = apiStoreId.trim();
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(storeId)) {
+      throw new Error('ID outlet hanya boleh berisi huruf, angka, tanda - dan _.');
+    }
+    return `/api/v1/stores/${encodeURIComponent(storeId)}/backup`;
+  };
+
+  const readRemoteBackup = async () => {
+    const health = await requestApi(apiEndpoint, '/healthz', apiToken);
+    if (health.status !== 'ok' || health.database !== 'connected') {
+      throw new Error('Server API aktif tetapi database belum tersambung.');
+    }
+    const result = await requestApi(apiEndpoint, getRemotePath(), apiToken);
+    if (!Number.isSafeInteger(result.revision) || result.revision < 0) {
+      throw new Error('Respons revision dari server tidak valid.');
+    }
+    setRemoteRevision(result.revision);
+    setRemoteBackup(result.backup ?? null);
+    setOverwriteApproved(false);
+    return result;
+  };
+
+  const handleCheckApi = async () => {
+    setIsSyncing(true);
+    setImportError(null);
+    try {
+      const result = await readRemoteBackup();
+      setApiStatus(
+        result.backup
+          ? `Terhubung • backup server tersedia • revision ${result.revision}`
+          : 'Terhubung • outlet belum memiliki backup di server',
+      );
+      playSound('chime_ready');
+    } catch (error) {
+      setApiStatus('Koneksi gagal');
+      setImportError(error instanceof Error ? error.message : 'Tidak dapat menghubungi API.');
+      playSound('beep');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleLoadApiBackup = async () => {
+    setIsSyncing(true);
+    setImportError(null);
+    try {
+      const result = await readRemoteBackup();
+      if (!result.backup) {
+        throw new Error('Belum ada backup untuk ID outlet ini di server.');
+      }
+      const validation = validateBackupJson(JSON.stringify(result.backup));
+      if (!validation.valid || !validation.data) {
+        throw new Error(validation.error || 'Backup server tidak valid.');
+      }
+      setPendingRestoreData(validation.data);
+      setApiStatus(`Backup server siap dipulihkan • revision ${result.revision}`);
+      playSound('beep');
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : 'Tidak dapat memuat backup server.');
+      playSound('beep');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleSaveApiBackup = async () => {
+    if (remoteRevision === null) {
+      setImportError('Periksa koneksi dan revision server sebelum menyimpan.');
+      return;
+    }
+    if (remoteBackup && !overwriteApproved) {
+      setImportError('Konfirmasi bahwa backup server boleh ditimpa sebelum melanjutkan.');
+      return;
+    }
+
+    setIsSyncing(true);
+    setImportError(null);
+    try {
+      const response = await requestApi(apiEndpoint, getRemotePath(), apiToken, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          expectedRevision: remoteRevision,
+          backup: getCurrentBackupPayload(),
+        }),
+      });
+      setRemoteRevision(response.revision);
+      setRemoteBackup(true);
+      setOverwriteApproved(false);
+      setApiStatus(`Backup tersimpan di server • revision ${response.revision}`);
+      playSound('chime_ready');
+    } catch (error) {
+      setApiStatus('Penyimpanan gagal');
+      setImportError(error instanceof Error ? error.message : 'Tidak dapat menyimpan backup ke server.');
+      setRemoteRevision(null);
+      playSound('beep');
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const handleExportBackup = async (method: 'auto' | 'share' | 'download' = 'auto') => {
@@ -903,6 +1047,119 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   ))}
                 </div>
               )}
+            </div>
+
+            {/* Optional MongoDB backup API */}
+            <div className="mt-3 p-3.5 bg-slate-950 rounded-xl border border-cyan-500/20 space-y-3">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+                <div className="flex items-center gap-2">
+                  <Database className="w-4 h-4 text-cyan-400" />
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-100 font-mono">Backup Server MongoDB</h4>
+                    <span className="text-[10px] text-slate-400 block font-mono">
+                      Token hanya disimpan di memori halaman selama Settings terbuka.
+                    </span>
+                  </div>
+                </div>
+                <span className={`text-[10px] font-mono ${apiStatus.includes('gagal') ? 'text-rose-400' : 'text-cyan-300'}`}>
+                  {apiStatus}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+                <div>
+                  <label className="block text-[10px] text-slate-400 font-mono mb-1">URL API (origin)</label>
+                  <input
+                    type="url"
+                    value={apiEndpoint}
+                    onChange={(event) => {
+                      setApiEndpoint(event.target.value);
+                      setRemoteRevision(null);
+                      setRemoteBackup(null);
+                      setApiStatus('Belum terhubung');
+                    }}
+                    placeholder="https://pos.example.com"
+                    autoComplete="url"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-slate-400 font-mono mb-1">ID Outlet</label>
+                  <input
+                    type="text"
+                    value={apiStoreId}
+                    onChange={(event) => {
+                      setApiStoreId(event.target.value);
+                      setRemoteRevision(null);
+                      setRemoteBackup(null);
+                      setApiStatus('Belum terhubung');
+                    }}
+                    maxLength={64}
+                    placeholder="outlet-utama"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] text-slate-400 font-mono mb-1">API Token (opsional localhost)</label>
+                  <input
+                    type="password"
+                    value={apiToken}
+                    onChange={(event) => {
+                      setApiToken(event.target.value);
+                      setRemoteRevision(null);
+                      setRemoteBackup(null);
+                      setApiStatus('Belum terhubung');
+                    }}
+                    autoComplete="off"
+                    spellCheck={false}
+                    placeholder="Diperlukan untuk server jaringan"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>
+              </div>
+
+              <p className="text-[10px] text-amber-300/90 font-mono">
+                Backup server menyimpan seluruh data outlet. Gunakan HTTPS untuk server jarak jauh dan lindungi token.
+              </p>
+
+              {remoteBackup !== null && (
+                <label className="flex items-start gap-2 p-2 rounded-lg border border-amber-500/30 bg-amber-500/5 text-[11px] text-amber-200 font-mono">
+                  <input
+                    type="checkbox"
+                    checked={overwriteApproved}
+                    onChange={(event) => setOverwriteApproved(event.target.checked)}
+                    className="mt-0.5 accent-amber-500"
+                  />
+                  <span>Saya setuju menimpa backup server revision {remoteRevision} dengan data perangkat ini.</span>
+                </label>
+              )}
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  onClick={handleCheckApi}
+                  disabled={isSyncing}
+                  className="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-100 font-bold rounded-lg text-xs border border-slate-700 font-mono"
+                >
+                  {isSyncing ? 'Menghubungkan…' : 'Cek Koneksi & Revision'}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLoadApiBackup}
+                  disabled={isSyncing}
+                  className="flex-1 py-2 px-3 bg-cyan-950/60 hover:bg-cyan-900/70 disabled:opacity-50 text-cyan-200 font-bold rounded-lg text-xs border border-cyan-500/30 font-mono"
+                >
+                  Muat Backup Server
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveApiBackup}
+                  disabled={isSyncing || remoteRevision === null || (!!remoteBackup && !overwriteApproved)}
+                  className="flex-1 py-2 px-3 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs font-mono"
+                >
+                  Simpan Backup Perangkat
+                </button>
+              </div>
             </div>
 
             {/* Factory Reset Section */}

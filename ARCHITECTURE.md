@@ -4,7 +4,7 @@ Dokumen ini menjelaskan arsitektur yang terlihat pada implementasi saat ini. Gam
 
 ## Gambaran sistem
 
-OMC adalah aplikasi React single-page. Vite membangun bundle web statis, sementara Capacitor menyediakan jalur pembungkusan Android. API backend opsional disediakan terpisah untuk menyimpan backup ke MongoDB; UI belum melakukan sinkronisasi otomatis.
+OMC adalah aplikasi React single-page. Vite membangun bundle web statis, sementara Capacitor menyediakan jalur pembungkusan Android. API backend opsional menyimpan backup ke MongoDB dan UI mendukung transfer manual; transaksi aktif tetap dikelola di storage lokal.
 
 ```mermaid
 flowchart LR
@@ -65,13 +65,13 @@ Detail invarian dan edge case ada di [DEVELOPMENT.md](DEVELOPMENT.md).
 
 - **Web:** Vite menghasilkan aset statis di `dist/`.
 - **Android:** `capacitor.config.ts` menetapkan app ID `com.ohmycashier.pos`, nama aplikasi, `webDir` dan pengaturan splash screen. Folder platform Android dapat dibuat/disinkronkan melalui Capacitor dan toolchain Android.
-- **Backend opsional:** `server/index.ts` menjalankan Express API yang membaca `MONGODB_URI` dari environment server. API menerima dan mengembalikan backup per outlet, dengan revision check untuk mencegah penimpaan bersamaan. UI React belum melakukan sinkronisasi ke API ini; alur aplikasi tetap memakai `localStorage`.
+- **Backend opsional:** `server/index.ts` menjalankan Express API yang membaca `MONGODB_URI` dari environment server. API menerima dan mengembalikan backup per outlet, dengan revision check untuk mencegah penimpaan bersamaan. Settings mendukung transfer backup manual; transaksi aktif tetap memakai `localStorage`.
 - **Perangkat:** penyimpanan tetap lokal. Fitur cetak, barcode/kamera, clipboard dan share bergantung pada browser/runtime serta perlu diverifikasi pada targetnya.
 
 ## Batasan desain saat ini
 
 - State utama dan orkestrasi masih terkonsentrasi di `App.tsx`.
 - `localStorage` bersifat sinkron, per-origin/perangkat dan berkuota; bukan basis data multi-user.
-- Tidak ada lapisan backend, autentikasi server, sinkronisasi atau kontrol akses jarak jauh.
+- Backend API memakai token statis untuk deployment jaringan dan belum memiliki akun/peran pengguna. Sinkronisasi otomatis dan kontrol akses multi-outlet belum tersedia.
 - Schema runtime membantu validasi, tetapi jalur gagal-validasi saat ini dapat meneruskan data mentah; lihat analisis di [DEVELOPMENT.md](DEVELOPMENT.md).
 
