@@ -376,7 +376,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* ======================================================== */}
       {/* 3. MOBILE BOTTOM NAVIGATION BAR (< 768px, Thumb-Friendly)*/}
       {/* ======================================================== */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-1 py-1 flex items-center justify-around shadow-lg min-h-[58px]">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-1 py-1 pb-[calc(0.25rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around shadow-lg min-h-[58px]">
         {mobileNavItems.map((nav) => {
           const Icon = nav.icon;
           const isActive = nav.id === 'more' ? isMobileOpen : currentTab === nav.id;

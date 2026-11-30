@@ -519,8 +519,8 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 overflow-hidden">
-              <table className="w-full text-left text-xs text-slate-300">
+            <div className="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-300 min-w-[700px]">
                 <thead className="bg-slate-950 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-700">
                   <tr>
                     <th className="px-4 py-3">Nama Bahan Baku</th>
@@ -713,8 +713,8 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
               </div>
             </div>
 
-            <div className="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 overflow-hidden">
-              <table className="w-full text-left text-xs text-slate-300">
+            <div className="bg-slate-800 rounded-2xl shadow-sm border border-slate-700 overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-300 min-w-[700px]">
                 <thead className="bg-slate-950 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-700">
                   <tr>
                     <th className="px-4 py-3">Nama Bahan Baku</th>

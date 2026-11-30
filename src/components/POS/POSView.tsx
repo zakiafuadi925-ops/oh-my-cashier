@@ -679,7 +679,7 @@ export const POSView: React.FC<POSViewProps> = ({
               <p className="text-xs text-slate-500">Coba ubah kata kunci pencarian atau kategori.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3 pb-24 md:pb-3">
+            <div className="grid grid-cols-2 xs:grid-cols-2 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2 sm:gap-3 pb-28 md:pb-3">
               {filteredProducts.map((product) => {
                 const isOutOfStock = product.stock <= 0;
                 const isLowStock = product.stock > 0 && product.stock <= 10;
@@ -689,7 +689,7 @@ export const POSView: React.FC<POSViewProps> = ({
                   <div
                     key={product.id}
                     onClick={() => handleProductClick(product)}
-                    className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-all relative group bg-slate-800 shadow-2xs select-none ${
+                    className={`p-2.5 sm:p-3 rounded-2xl border text-left flex flex-col justify-between transition-all relative group bg-slate-800 shadow-2xs select-none ${
                       isOutOfStock
                         ? 'opacity-60 border-slate-800 bg-slate-800 cursor-not-allowed'
                         : 'border-slate-700/80 hover:border-orange-500/70 hover:shadow-lg active:scale-98 cursor-pointer hover:bg-slate-700'
@@ -697,13 +697,13 @@ export const POSView: React.FC<POSViewProps> = ({
                   >
                     {/* Top Row: Category + Informative Stock Badge */}
                     <div className="flex items-center justify-between w-full mb-1 gap-1">
-                      <span className="text-[10px] font-mono font-medium text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded-md truncate max-w-[80px] border border-slate-700">
+                      <span className="text-[9px] sm:text-[10px] font-mono font-medium text-slate-400 bg-slate-900 px-1.5 py-0.5 rounded-md truncate max-w-[70px] sm:max-w-[80px] border border-slate-700">
                         {product.category}
                       </span>
 
                       {/* Informational Stock Status */}
                       <span
-                        className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-full border ${
+                        className={`text-[8px] sm:text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-full border shrink-0 ${
                           isOutOfStock
                             ? 'bg-rose-950/80 text-rose-300 border-rose-800'
                             : isLowStock
@@ -712,7 +712,7 @@ export const POSView: React.FC<POSViewProps> = ({
                         }`}
                       >
                         {isOutOfStock
-                          ? 'Habis (0)'
+                          ? 'Habis'
                           : isLowStock
                           ? `Sisa ${product.stock}`
                           : `${product.stock} ${product.unit}`}
@@ -721,18 +721,18 @@ export const POSView: React.FC<POSViewProps> = ({
 
                     {/* Product Name */}
                     <div className="my-1">
-                      <h4 className="font-bold text-slate-100 text-xs sm:text-sm line-clamp-2 leading-snug group-hover:text-orange-400 transition-colors">
+                      <h4 className="font-bold text-slate-100 text-xs sm:text-sm line-clamp-2 leading-snug group-hover:text-orange-400 transition-colors min-h-[30px] sm:min-h-[34px]">
                         {product.name}
                       </h4>
                       <div className="flex flex-wrap gap-1 mt-0.5 font-mono">
                         {hasVariants && (
-                          <span className="text-[10px] text-orange-400 font-medium flex items-center gap-0.5">
+                          <span className="text-[9px] sm:text-[10px] text-orange-400 font-medium flex items-center gap-0.5">
                             <Layers className="w-2.5 h-2.5" />
                             {product.variantGroups?.length} Varian
                           </span>
                         )}
                         {product.ingredients && product.ingredients.length > 0 && (
-                          <span className="text-[10px] text-cyan-400 font-medium">
+                          <span className="text-[9px] sm:text-[10px] text-cyan-400 font-medium">
                             • BOM
                           </span>
                         )}
@@ -741,11 +741,11 @@ export const POSView: React.FC<POSViewProps> = ({
 
                     {/* Price and Action */}
                     <div className="pt-2 border-t border-slate-700/80 flex items-center justify-between mt-auto">
-                      <span className="font-black text-xs sm:text-sm text-orange-400 font-mono tabular-nums">
+                      <span className="font-black text-xs sm:text-sm text-orange-400 font-mono tabular-nums truncate mr-1">
                         {formatRupiah(product.price)}
                       </span>
                       <span
-                        className={`text-[10px] font-mono font-bold px-2 py-1 rounded-md transition-colors ${
+                        className={`text-[9px] sm:text-[10px] font-mono font-bold px-1.5 sm:px-2 py-1 rounded-md transition-colors shrink-0 ${
                           isOutOfStock
                             ? 'text-rose-400 bg-rose-950/40 border border-rose-800/60'
                             : 'text-orange-300 bg-orange-950/40 border border-orange-800/50 group-hover:bg-orange-500 group-hover:text-white'
@@ -761,19 +761,24 @@ export const POSView: React.FC<POSViewProps> = ({
           )}
         </div>
 
-        {/* Mobile Floating Cart Summary Bar (Natural thumb reach, 48px touch target) */}
+        {/* Mobile Floating Cart Summary Bar (Positioned above bottom nav bar, thumb friendly) */}
         {cart.length > 0 && !isMobileCartOpen && (
-          <div className="md:hidden fixed bottom-2 left-3 right-3 sm:left-4 sm:right-4 z-30 animate-in slide-in-from-bottom duration-200">
-            <div className="bg-slate-950 text-white rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-3 border border-slate-800">
-              <div className="flex items-center gap-2.5 pl-2">
+          <div
+            onClick={() => setIsMobileCartOpen(true)}
+            className="md:hidden fixed bottom-[calc(66px+env(safe-area-inset-bottom,0px))] left-2.5 right-2.5 sm:left-4 sm:right-4 z-40 animate-in slide-in-from-bottom duration-200 cursor-pointer"
+          >
+            <div className="bg-slate-950/95 backdrop-blur-md text-white rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-2.5 border border-orange-500/50 ring-1 ring-orange-500/30 active:scale-98 transition-all">
+              <div className="flex items-center gap-2.5 pl-1.5">
                 <div className="relative">
-                  <ShoppingCart className="w-5 h-5 text-orange-400" />
-                  <span className="absolute -top-2 -right-2 bg-orange-500 text-white font-mono text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+                  <div className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-500/40 flex items-center justify-center">
+                    <ShoppingCart className="w-4 h-4 text-orange-400" />
+                  </div>
+                  <span className="absolute -top-1.5 -right-1.5 bg-orange-500 text-white font-mono text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center shadow-xs">
                     {cart.reduce((s, i) => s + i.quantity, 0)}
                   </span>
                 </div>
                 <div>
-                  <p className="text-[10px] font-mono text-slate-400">Total Tagihan</p>
+                  <p className="text-[10px] font-mono text-slate-400 leading-tight">Total Tagihan ({cart.reduce((s, i) => s + i.quantity, 0)} item)</p>
                   <p className="font-mono font-bold text-sm text-orange-400 tabular-nums">
                     {formatRupiah(grandTotal)}
                   </p>
@@ -781,11 +786,10 @@ export const POSView: React.FC<POSViewProps> = ({
               </div>
               <button
                 type="button"
-                onClick={() => setIsMobileCartOpen(true)}
-                className="min-h-[48px] px-4 py-2.5 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md shrink-0"
+                className="min-h-[42px] px-3.5 py-2 bg-orange-500 hover:bg-orange-600 active:scale-95 text-white font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-md shrink-0 pointer-events-none"
               >
-                <span>Lihat Pesanan & Bayar</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Lihat Keranjang</span>
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>

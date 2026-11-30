@@ -31,7 +31,7 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="bg-slate-950 text-slate-100 border-b border-slate-800 px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between sticky top-0 z-30 shadow-md">
+    <header className="bg-slate-950 text-slate-100 border-b border-slate-800 px-3 sm:px-4 py-2 sm:py-2.5 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] flex items-center justify-between sticky top-0 z-30 shadow-md">
       {/* Brand & Outlet info */}
       <div className="flex items-center space-x-2 sm:space-x-3">
         {onToggleMobileMenu && (

@@ -35,6 +35,7 @@ import { SettingsView } from './components/Settings/SettingsView';
 import { ReceiptModal } from './components/POS/ReceiptModal';
 import { ActivationModal } from './components/Settings/ActivationModal';
 import { safeLoad, safeSave, safeGet, safeSet } from './lib/storage';
+import { applyOrderInventory } from './domain/stock';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('pos');
@@ -136,41 +137,9 @@ export const App: React.FC = () => {
     // 1. Add to orders list
     setOrders((prev) => [newOrder, ...prev]);
 
-    // 2. Reduce product stocks
-    setProducts((prev) =>
-      prev.map((prod) => {
-        const itemInOrder = newOrder.items.find((item) => item.product.id === prod.id);
-        if (itemInOrder) {
-          return {
-            ...prod,
-            stock: Math.max(0, prod.stock - itemInOrder.quantity),
-          };
-        }
-        return prod;
-      })
-    );
-
-    // 2b. Automatically deduct raw ingredients based on Recipe / BOM
-    setIngredients((prevIngs) => {
-      const updated = [...prevIngs];
-      newOrder.items.forEach((cartItem) => {
-        const recipe = cartItem.product.ingredients;
-        if (recipe && recipe.length > 0) {
-          recipe.forEach((rec) => {
-            const ingIndex = updated.findIndex((i) => i.id === rec.ingredientId);
-            if (ingIndex !== -1) {
-              const deduct = rec.amount * cartItem.quantity;
-              const newStock = Math.max(0, +(updated[ingIndex].stock - deduct).toFixed(3));
-              updated[ingIndex] = {
-                ...updated[ingIndex],
-                stock: newStock,
-              };
-            }
-          });
-        }
-      });
-      return updated;
-    });
+    // 2. Reduce product and recipe ingredient stocks
+    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, newOrder, 'deduct').products);
+    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, newOrder, 'deduct').ingredients);
 
     // 3. Update shift metrics
     if (activeShift.status === 'Open') {
@@ -213,41 +182,9 @@ export const App: React.FC = () => {
     const targetOrder = orders.find((o) => o.id === orderId);
     if (!targetOrder || targetOrder.status === 'Dibatalkan') return;
 
-    // Rollback stock
-    setProducts((prev) =>
-      prev.map((prod) => {
-        const ordered = targetOrder.items.find((i) => i.product.id === prod.id);
-        if (ordered) {
-          return {
-            ...prod,
-            stock: prod.stock + ordered.quantity,
-          };
-        }
-        return prod;
-      })
-    );
-
-    // Rollback ingredients
-    setIngredients((prevIngs) => {
-      const updated = [...prevIngs];
-      targetOrder.items.forEach((cartItem) => {
-        const recipe = cartItem.product.ingredients;
-        if (recipe && recipe.length > 0) {
-          recipe.forEach((rec) => {
-            const ingIndex = updated.findIndex((i) => i.id === rec.ingredientId);
-            if (ingIndex !== -1) {
-              const addBack = rec.amount * cartItem.quantity;
-              const newStock = +(updated[ingIndex].stock + addBack).toFixed(3);
-              updated[ingIndex] = {
-                ...updated[ingIndex],
-                stock: newStock,
-              };
-            }
-          });
-        }
-      });
-      return updated;
-    });
+    // Restore product and recipe ingredient stocks
+    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, targetOrder, 'restore').products);
+    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, targetOrder, 'restore').ingredients);
 
     // Rollback shift if cash
     if (targetOrder.paymentMethod === 'Tunai' && activeShift.status === 'Open') {
@@ -387,41 +324,9 @@ export const App: React.FC = () => {
     // 1. Add to orders
     setOrders((prev) => [holdOrder, ...prev]);
 
-    // 2. Reduce product stocks
-    setProducts((prev) =>
-      prev.map((prod) => {
-        const itemInOrder = holdOrder.items.find((item) => item.product.id === prod.id);
-        if (itemInOrder) {
-          return {
-            ...prod,
-            stock: Math.max(0, prod.stock - itemInOrder.quantity),
-          };
-        }
-        return prod;
-      })
-    );
-
-    // 3. Deduct raw ingredients
-    setIngredients((prevIngs) => {
-      const updated = [...prevIngs];
-      holdOrder.items.forEach((cartItem) => {
-        const recipe = cartItem.product.ingredients;
-        if (recipe && recipe.length > 0) {
-          recipe.forEach((rec) => {
-            const ingIndex = updated.findIndex((i) => i.id === rec.ingredientId);
-            if (ingIndex !== -1) {
-              const deduct = rec.amount * cartItem.quantity;
-              const newStock = Math.max(0, +(updated[ingIndex].stock - deduct).toFixed(3));
-              updated[ingIndex] = {
-                ...updated[ingIndex],
-                stock: newStock,
-              };
-            }
-          });
-        }
-      });
-      return updated;
-    });
+    // 2. Reduce product and recipe ingredient stocks
+    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, holdOrder, 'deduct').products);
+    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, holdOrder, 'deduct').ingredients);
   };
 
   // Handler: Pay Sub-Bill from Split Bill
@@ -667,8 +572,8 @@ export const App: React.FC = () => {
           onToggleTheme={toggleTheme}
         />
 
-        {/* Dynamic View Canvas: pb-16 on mobile (< 768px) to prevent bottom nav bar overlap */}
-        <main className="flex-1 flex flex-col overflow-hidden relative pb-16 md:pb-0 bg-slate-900 text-slate-100">
+        {/* Dynamic View Canvas: safe pb on mobile (< 768px) to prevent bottom nav bar overlap */}
+        <main className="flex-1 flex flex-col overflow-hidden relative pb-[calc(4rem+env(safe-area-inset-bottom,0px))] md:pb-0 bg-slate-900 text-slate-100">
           {currentTab === 'pos' && (
             <POSView
               products={products}

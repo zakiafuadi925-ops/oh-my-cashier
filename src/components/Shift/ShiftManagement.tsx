@@ -177,49 +177,49 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
         </div>
 
         {/* 4 Metrics Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-emerald-400 font-mono font-semibold">
-              <span>Penjualan Tunai</span>
-              <Banknote className="w-4 h-4 text-emerald-400" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="bg-slate-800 p-3 sm:p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-emerald-400 font-mono font-semibold">
+              <span className="truncate">Penjualan Tunai</span>
+              <Banknote className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400 shrink-0" />
             </div>
-            <div className="text-xl font-mono font-black text-slate-100">
+            <div className="text-base sm:text-xl font-mono font-black text-slate-100 truncate">
               {formatRupiah(shift.cashSales)}
             </div>
-            <p className="text-[11px] text-slate-400">Penerimaan cash transaksi kasir</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Penerimaan cash</p>
           </div>
 
-          <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-cyan-400 font-mono font-semibold">
-              <span>Penjualan Non-Tunai</span>
-              <TrendingUp className="w-4 h-4 text-cyan-400" />
+          <div className="bg-slate-800 p-3 sm:p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-cyan-400 font-mono font-semibold">
+              <span className="truncate">Non-Tunai</span>
+              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-cyan-400 shrink-0" />
             </div>
-            <div className="text-xl font-mono font-black text-slate-100">
+            <div className="text-base sm:text-xl font-mono font-black text-slate-100 truncate">
               {formatRupiah(shift.nonCashSales)}
             </div>
-            <p className="text-[11px] text-slate-400">QRIS, Kartu Debit & Transfer Bank</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">QRIS, Debit, Transfer</p>
           </div>
 
-          <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-blue-400 font-mono font-semibold">
-              <span>Kas Masuk (+ Masuk)</span>
-              <ArrowDownRight className="w-4 h-4 text-blue-400" />
+          <div className="bg-slate-800 p-3 sm:p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-blue-400 font-mono font-semibold">
+              <span className="truncate">Kas Masuk</span>
+              <ArrowDownRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-400 shrink-0" />
             </div>
-            <div className="text-xl font-mono font-black text-blue-400">
+            <div className="text-base sm:text-xl font-mono font-black text-blue-400 truncate">
               +{formatRupiah(shift.cashIn)}
             </div>
-            <p className="text-[11px] text-slate-400">Uang receh tambahan / modal lain</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Uang modal tambahan</p>
           </div>
 
-          <div className="bg-slate-800 p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-amber-400 font-mono font-semibold">
-              <span>Kas Keluar (- Keluar)</span>
-              <ArrowUpRight className="w-4 h-4 text-amber-400" />
+          <div className="bg-slate-800 p-3 sm:p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-amber-400 font-mono font-semibold">
+              <span className="truncate">Kas Keluar</span>
+              <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
             </div>
-            <div className="text-xl font-mono font-black text-amber-400">
+            <div className="text-base sm:text-xl font-mono font-black text-amber-400 truncate">
               -{formatRupiah(shift.cashOut)}
             </div>
-            <p className="text-[11px] text-slate-400">Beli es batu, gas, bensin operasional</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Biaya operasional</p>
           </div>
         </div>
 

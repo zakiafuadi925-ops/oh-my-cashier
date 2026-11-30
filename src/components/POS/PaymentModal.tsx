@@ -57,31 +57,31 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
         {/* Header */}
         <div className="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-950 text-slate-100">
           <div>
-            <div className="flex items-center gap-1.5 font-mono text-[11px] font-bold text-orange-400 uppercase tracking-wider">
+            <div className="flex items-center gap-1.5 font-mono text-[10px] sm:text-[11px] font-bold text-orange-400 uppercase tracking-wider">
               <span className="text-emerald-400">➜</span>
               <span>oh-my-cashier // checkout</span>
             </div>
-            <h3 className="font-bold text-xl leading-tight text-slate-100">Total Tagihan</h3>
+            <h3 className="font-bold text-base sm:text-xl leading-tight text-slate-100">Total Tagihan</h3>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-2xl font-mono font-black text-orange-400">{formatRupiah(totalAmount)}</span>
+            <span className="text-lg sm:text-2xl font-mono font-black text-orange-400 tabular-nums">{formatRupiah(totalAmount)}</span>
             <button
               onClick={onClose}
-              className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white ml-2 transition-colors cursor-pointer"
+              className="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center text-slate-300 hover:text-white ml-1 sm:ml-2 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        <div className="p-4 overflow-y-auto space-y-4 flex-1">
+        <div className="p-3.5 sm:p-4 overflow-y-auto space-y-3.5 flex-1">
           {/* Payment Method Selector */}
           <div>
             <label className="text-xs font-mono font-bold uppercase tracking-wider text-slate-400 block mb-2 flex items-center gap-1.5">
               <span className="text-orange-400">#</span>
               <span>Pilih Metode Pembayaran</span>
             </label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 xs:grid-cols-4 gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedMethod('Tunai')}

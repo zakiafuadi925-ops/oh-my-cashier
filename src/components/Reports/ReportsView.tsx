@@ -163,52 +163,52 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
       <div className="flex-1 p-4 overflow-y-auto space-y-4">
         {/* KPI Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-emerald-400 font-bold">
-              <span>Total Omset Penjualan</span>
-              <DollarSign className="w-4 h-4" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-emerald-400 font-bold">
+              <span className="truncate">Omset Penjualan</span>
+              <DollarSign className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </div>
-            <div className="text-2xl font-mono font-black text-slate-100">
+            <div className="text-base sm:text-2xl font-mono font-black text-slate-100 truncate">
               {formatRupiah(totalOmset)}
             </div>
-            <p className="text-[11px] text-slate-400">{validOrders.length} transaksi selesai</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">{validOrders.length} transaksi selesai</p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-cyan-400 font-bold">
-              <span>Laba Kotor (Gross Profit)</span>
-              <TrendingUp className="w-4 h-4" />
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-cyan-400 font-bold">
+              <span className="truncate">Laba Kotor</span>
+              <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </div>
-            <div className="text-2xl font-mono font-black text-emerald-400">
+            <div className="text-base sm:text-2xl font-mono font-black text-emerald-400 truncate">
               {formatRupiah(totalProfit)}
             </div>
-            <p className="text-[11px] text-emerald-400 font-semibold">
-              {overallMarginPercent}% Margin dari Omset
+            <p className="text-[10px] sm:text-[11px] text-emerald-400 font-semibold truncate">
+              {overallMarginPercent}% Margin Omset
             </p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-purple-400 font-bold">
-              <span>Rata-Rata Transaksi (AOV)</span>
-              <ShoppingBag className="w-4 h-4" />
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-purple-400 font-bold">
+              <span className="truncate">Rata-Rata (AOV)</span>
+              <ShoppingBag className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </div>
-            <div className="text-2xl font-mono font-black text-slate-100">
+            <div className="text-base sm:text-2xl font-mono font-black text-slate-100 truncate">
               {formatRupiah(averageOrderValue)}
             </div>
-            <p className="text-[11px] text-slate-400">Total HPP modal: {formatRupiah(totalCost)}</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">HPP: {formatRupiah(totalCost)}</p>
           </div>
 
-          <div className="p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
-            <div className="flex items-center justify-between text-xs text-amber-400 font-bold">
-              <span>Aset Stok Bahan Baku</span>
-              <Boxes className="w-4 h-4" />
+          <div className="p-3 sm:p-4 rounded-2xl bg-slate-800 border border-slate-700 shadow-sm space-y-1">
+            <div className="flex items-center justify-between text-[11px] sm:text-xs text-amber-400 font-bold">
+              <span className="truncate">Aset Bahan</span>
+              <Boxes className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
             </div>
-            <div className="text-2xl font-mono font-black text-slate-100">
+            <div className="text-base sm:text-2xl font-mono font-black text-slate-100 truncate">
               {formatRupiah(totalIngredientsAssetValue)}
             </div>
-            <p className="text-[11px] text-amber-300 font-semibold">
-              {nearingExpiryCount > 0 ? `⚠️ ${nearingExpiryCount} batch mendekati expired` : 'Semua batch aman'}
+            <p className="text-[10px] sm:text-[11px] text-amber-300 font-semibold truncate">
+              {nearingExpiryCount > 0 ? `⚠️ ${nearingExpiryCount} mendekati expired` : 'Semua batch aman'}
             </p>
           </div>
         </div>
