@@ -243,10 +243,11 @@ export const POSView: React.FC<POSViewProps> = ({
       ? (subtotal * discountPercent) / 100
       : customDiscountNominal;
   const effectiveDeliveryFee = orderType === 'Delivery' ? deliveryFee : 0;
-  const { taxableAmount, taxAmount, total: grandTotal } = calculateOrderTotals({
+  const { taxableAmount, taxAmount, serviceCharge, total: grandTotal } = calculateOrderTotals({
     subtotal,
     discountAmount: calculatedDiscount,
     taxRate: settings.enableTax ? settings.taxRate : 0,
+    serviceRate: settings.enableService ? settings.serviceRate : 0,
     deliveryFee: effectiveDeliveryFee,
   });
 
@@ -292,7 +293,7 @@ export const POSView: React.FC<POSViewProps> = ({
       discountNominal: calculatedDiscount,
       taxPercent: settings.enableTax ? settings.taxRate : 0,
       taxAmount,
-      serviceCharge: 0,
+      serviceCharge,
       total: grandTotal,
       totalCost,
       grossProfit: grandTotal - totalCost,
@@ -1189,6 +1190,12 @@ export const POSView: React.FC<POSViewProps> = ({
                 <span className="font-mono tabular-nums text-slate-200">{formatRupiah(taxAmount)}</span>
               </div>
             )}
+            {settings.enableService && (
+              <div className="flex justify-between text-slate-400">
+                <span>Biaya Layanan ({settings.serviceRate}%)</span>
+                <span className="font-mono tabular-nums text-slate-200">{formatRupiah(serviceCharge)}</span>
+              </div>
+            )}
             {effectiveDeliveryFee > 0 && (
               <div className="flex justify-between text-cyan-400">
                 <span>Ongkos Kirim</span>
@@ -1294,6 +1301,7 @@ export const POSView: React.FC<POSViewProps> = ({
           discountNominal={calculatedDiscount}
           discountPercent={discountPercent}
           taxAmount={taxAmount}
+          serviceCharge={serviceCharge}
           taxPercent={settings.taxRate}
           deliveryFee={effectiveDeliveryFee}
           deliveryAddress={deliveryAddress}
@@ -1332,7 +1340,7 @@ export const POSView: React.FC<POSViewProps> = ({
             discountNominal: calculatedDiscount,
             taxPercent: settings.enableTax ? settings.taxRate : 0,
             taxAmount,
-            serviceCharge: 0,
+            serviceCharge,
             deliveryFee: effectiveDeliveryFee,
             deliveryAddress: orderType === 'Delivery' ? deliveryAddress : undefined,
             pickupDate: orderType === 'Pre-Order' || orderType === 'Take Away' ? pickupDate : undefined,
@@ -1557,7 +1565,7 @@ export const POSView: React.FC<POSViewProps> = ({
               discountNominal: calculatedDiscount,
               taxPercent: settings.enableTax ? settings.taxRate : 0,
               taxAmount,
-              serviceCharge: 0,
+              serviceCharge,
               total: grandTotal,
               totalCost,
               grossProfit: grandTotal - totalCost,

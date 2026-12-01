@@ -120,13 +120,17 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   const getSubBillCalculation = (billIdx: number) => {
     const items = getSubBillItems(billIdx);
     const subtotal = items.reduce((acc, it) => acc + it.totalPrice, 0);
-    const { taxAmount, total } = calculateOrderTotals({ subtotal, taxRate: settings.enableTax ? settings.taxRate : 0 });
-    return { items, subtotal, taxAmount, total };
+    const { taxAmount, serviceCharge, total } = calculateOrderTotals({
+      subtotal,
+      taxRate: settings.enableTax ? settings.taxRate : 0,
+      serviceRate: settings.enableService ? settings.serviceRate : 0,
+    });
+    return { items, subtotal, taxAmount, serviceCharge, total };
   };
 
   // Handle paying one of the sub-bills
   const handleExecuteSubBillPayment = (billIdx: number) => {
-    const { items, subtotal, taxAmount, total } = getSubBillCalculation(billIdx);
+    const { items, subtotal, taxAmount, serviceCharge, total } = getSubBillCalculation(billIdx);
     if (items.length === 0) return;
 
     const paidSubOrder: Order = {
@@ -140,6 +144,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
       discountNominal: 0,
       taxPercent: settings.enableTax ? settings.taxRate : 0,
       taxAmount,
+      serviceCharge,
       total,
       amountPaid: subBillPaymentMethod === 'Tunai' ? Math.max(total, subBillCashAmount) : total,
       changeAmount: subBillPaymentMethod === 'Tunai' ? Math.max(0, subBillCashAmount - total) : 0,
@@ -168,13 +173,18 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     let remainingOrder: Order | undefined = undefined;
     if (remainingItems.length > 0) {
       const remSubtotal = remainingItems.reduce((acc, it) => acc + it.totalPrice, 0);
-      const { taxAmount: remTax, total: remTotal } = calculateOrderTotals({ subtotal: remSubtotal, taxRate: settings.enableTax ? settings.taxRate : 0 });
+      const { taxAmount: remTax, serviceCharge: remService, total: remTotal } = calculateOrderTotals({
+        subtotal: remSubtotal,
+        taxRate: settings.enableTax ? settings.taxRate : 0,
+        serviceRate: settings.enableService ? settings.serviceRate : 0,
+      });
       remainingOrder = {
         ...order,
         id: `${order.id}-rem-${Date.now().toString().slice(-4)}`,
         items: remainingItems,
         subtotal: remSubtotal,
         taxAmount: remTax,
+        serviceCharge: remService,
         total: remTotal,
         status: 'Diproses',
         notes: `Sisa pisah tagihan dari ${order.orderNumber}`,
@@ -448,7 +458,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
               <div className={`grid gap-3 ${numBills === 2 ? 'grid-cols-2' : numBills === 3 ? 'grid-cols-3' : 'grid-cols-4'}`}>
                 {Array.from({ length: numBills }).map((_, billIdx) => {
                   const billLabel = billNames[billIdx];
-                  const { items, subtotal, taxAmount, total } = getSubBillCalculation(billIdx);
+                  const { items, subtotal, taxAmount, serviceCharge, total } = getSubBillCalculation(billIdx);
 
                   return (
                     <div
@@ -537,6 +547,12 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                             <span className="font-mono text-slate-200">{formatRupiah(taxAmount)}</span>
                           </div>
                         )}
+                        {settings.enableService && (
+                          <div className="flex justify-between text-slate-400 text-[11px]">
+                            <span>Biaya layanan ({settings.serviceRate}%):</span>
+                            <span className="font-mono text-slate-200">{formatRupiah(serviceCharge)}</span>
+                          </div>
+                        )}
                         <div className="flex justify-between font-bold text-slate-100 pt-1 border-t border-slate-800">
                           <span>Total {billLabel}:</span>
                           <span className="font-mono text-orange-400 font-bold">{formatRupiah(total)}</span>
@@ -574,6 +590,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
                                 <div class="line"></div>
                                 <div class="row"><span>Subtotal:</span><span>${formatRupiah(subtotal)}</span></div>
                                 ${settings.enableTax ? `<div class="row"><span>PPN ${settings.taxRate}%:</span><span>${formatRupiah(taxAmount)}</span></div>` : ''}
+                                ${settings.enableService ? `<div class="row"><span>Biaya layanan ${settings.serviceRate}%:</span><span>${formatRupiah(serviceCharge)}</span></div>` : ''}
                                 <div class="row bold"><span>Total:</span><span>${formatRupiah(total)}</span></div>
                                 <div class="line"></div>
                                 <div class="center">Terima kasih atas kunjungan Anda</div>

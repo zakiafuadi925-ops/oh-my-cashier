@@ -208,6 +208,18 @@ function getFallbackKeys(key: string): string[] {
   ];
 }
 
+function preserveInvalidValue(key: string, raw: string): void {
+  const recoveryKey = `omc_recovery_${key}`;
+  try {
+    // Keep the first invalid snapshot intact for manual recovery; do not overwrite it.
+    if (localStorage.getItem(recoveryKey) === null) {
+      localStorage.setItem(recoveryKey, raw);
+    }
+  } catch (error) {
+    console.error(`[storage] Failed to preserve invalid data for "${key}":`, error);
+  }
+}
+
 /**
  * Safely loads and validates data from localStorage with Zod schema parsing.
  * Supports automatic fallback migration from legacy keys (ohmycashier_* and kasgo_*).
@@ -216,45 +228,44 @@ export function safeLoad<T extends keyof StorageData>(
   key: T,
   fallback: StorageData[T]
 ): StorageData[T] {
-  try {
-    const candidateKeys = getFallbackKeys(key);
-    let raw: string | null = null;
-    let foundKey: string = key;
-
-    for (const k of candidateKeys) {
-      const item = localStorage.getItem(k);
-      if (item) {
-        raw = item;
-        foundKey = k;
-        break;
-      }
+  const schema = StorageSchemas[key];
+  for (const candidateKey of getFallbackKeys(key)) {
+    let raw: string | null;
+    try {
+      raw = localStorage.getItem(candidateKey);
+    } catch (error) {
+      console.warn(`[storage] Failed to read "${candidateKey}":`, error);
+      continue;
     }
+    if (raw === null) continue;
 
-    if (!raw) return fallback;
-
-    const parsed = JSON.parse(raw);
-    const schema = StorageSchemas[key];
-    if (!schema) {
-      return parsed as StorageData[T];
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (error) {
+      preserveInvalidValue(candidateKey, raw);
+      console.warn(`[storage] Failed to parse "${candidateKey}", trying another source:`, error);
+      continue;
     }
 
     const result = schema.safeParse(parsed);
-    if (result.success) {
-      // If found in legacy key, migrate to omc_
-      if (foundKey !== key) {
-        try {
-          localStorage.setItem(key, JSON.stringify(result.data));
-        } catch {}
-      }
-      return result.data as StorageData[T];
+    if (!result.success) {
+      preserveInvalidValue(candidateKey, raw);
+      console.warn(`[storage] Validation failed for "${candidateKey}", trying another source:`, result.error);
+      continue;
     }
 
-    console.warn(`[storage] Validation warning for "${key}", using partial parsed data:`, result.error);
-    return parsed as StorageData[T];
-  } catch (error) {
-    console.warn(`[storage] Failed to parse "${key}", using fallback:`, error);
-    return fallback;
+    if (candidateKey !== key) {
+      try {
+        localStorage.setItem(key, JSON.stringify(result.data));
+      } catch (error) {
+        console.warn(`[storage] Failed to migrate "${candidateKey}" to "${key}":`, error);
+      }
+    }
+    return result.data as StorageData[T];
   }
+
+  return fallback;
 }
 
 /**
@@ -272,9 +283,10 @@ export function safeSave<T extends keyof StorageData>(
         localStorage.setItem(key, JSON.stringify(result.data));
         return;
       }
-      console.warn(`[storage] Validation failed for "${key}", saving raw:`, result.error);
+      console.warn(`[storage] Validation failed for "${key}", write skipped:`, result.error);
+      return;
     }
-    localStorage.setItem(key, JSON.stringify(data));
+    console.warn(`[storage] No schema available for "${key}", write skipped.`);
   } catch (error) {
     console.error(`[storage] Failed to save "${key}":`, error);
   }

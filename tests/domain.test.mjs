@@ -4,6 +4,14 @@ import test from 'node:test';
 import { recordCompletedEqualSplit, recordCustomerOrder, recordOrderPayment, reverseOrderPayment } from '../src/domain/finance.ts';
 import { applyOrderInventory } from '../src/domain/stock.ts';
 import { calculateOrderTotals, splitAmountEvenly } from '../src/domain/totals.ts';
+import {
+  applySubBillPayment,
+  mergeActiveTableOrders,
+  moveActiveTableOrder,
+  toggleKitchenItem,
+  updateKitchenStatus,
+  updateOrderStatus,
+} from '../src/domain/orders.ts';
 
 const shift = {
   id: 'shift-1',
@@ -174,13 +182,15 @@ test('calculates discounted taxable totals, rounded tax, and delivery fee', () =
     subtotal: 10001,
     discountAmount: 1500,
     taxRate: 11,
+    serviceRate: 5,
     deliveryFee: 10000,
   }), {
     discountAmount: 1500,
     taxableAmount: 8501,
     taxAmount: 935,
+    serviceCharge: 425,
     deliveryFee: 10000,
-    total: 19436,
+    total: 19861,
   });
 });
 
@@ -193,5 +203,77 @@ test('splits uneven totals exactly and assigns remainder to the last guest', () 
   assert.equal(splitAmountEvenly(10001, 3).reduce((sum, amount) => sum + amount, 0), 10001);
   assert.deepEqual(splitAmountEvenly(10001, 1), [10001]);
   assert.deepEqual(splitAmountEvenly(10001, 0), []);
+});
+
+test('moves only active dine-in orders and leaves the source state unchanged', () => {
+  const dineIn = order({ id: 'dine-in', tableNumber: 'A1', status: 'Diproses' });
+  const completed = order({ id: 'done', tableNumber: 'A1', status: 'Selesai' });
+  const takeAway = order({ id: 'takeaway', orderType: 'Take Away', tableNumber: 'A1', status: 'Diproses' });
+  const orders = [dineIn, completed, takeAway];
+
+  const moved = moveActiveTableOrder(orders, 'A1', 'B2');
+  assert.equal(moved[0].tableNumber, 'B2');
+  assert.equal(moved[0].notes, 'Pindah dari A1');
+  assert.equal(moved[1], completed);
+  assert.equal(moved[2], takeAway);
+  assert.equal(dineIn.tableNumber, 'A1');
+});
+
+test('merges active table orders, recalculates fees, and closes the source bill', () => {
+  const source = order({
+    id: 'source', tableNumber: 'A1', status: 'Diproses',
+    items: [{ totalPrice: 10000 }],
+  });
+  const target = order({
+    id: 'target', tableNumber: 'B2', status: 'Diproses',
+    items: [{ totalPrice: 20000 }],
+  });
+  const merged = mergeActiveTableOrders([source, target], 'A1', 'B2', {
+    enableTax: true, taxRate: 10, enableService: true, serviceRate: 5,
+  });
+
+  assert.equal(merged[0].status, 'Dibatalkan');
+  assert.equal(merged[0].notes, 'Tagihan digabung ke B2');
+  assert.equal(merged[1].subtotal, 30000);
+  assert.equal(merged[1].taxAmount, 3000);
+  assert.equal(merged[1].serviceCharge, 1500);
+  assert.equal(merged[1].total, 34500);
+  assert.equal(target.items.length, 1);
+  assert.deepEqual(mergeActiveTableOrders([source, target], 'A1', 'A1', {
+    enableTax: false, taxRate: 10, enableService: false, serviceRate: 5,
+  }), [source, target]);
+});
+
+test('syncs kitchen status with the order lifecycle and toggles completed item ids', () => {
+  const preOrder = order({ id: 'pre', orderType: 'Pre-Order', status: 'Diproses' });
+  const regular = order({ id: 'regular', status: 'Diproses', completedItemIds: [] });
+  const ready = updateKitchenStatus([preOrder, regular], 'pre', 'Siap Saji');
+  assert.equal(ready[0].status, 'Siap Diambil');
+  assert.equal(ready[0].kitchenStatus, 'Siap Saji');
+  assert.equal(updateKitchenStatus(ready, 'regular', 'Selesai')[1].status, 'Selesai');
+  assert.equal(updateOrderStatus([preOrder], 'pre', 'Siap Diambil')[0].status, 'Siap Diambil');
+
+  const checked = toggleKitchenItem([regular], 'regular', 'item-1');
+  assert.deepEqual(checked[0].completedItemIds, ['item-1']);
+  assert.deepEqual(toggleKitchenItem(checked, 'regular', 'item-1')[0].completedItemIds, []);
+  assert.deepEqual(regular.completedItemIds, []);
+});
+
+test('applies partial split payments to the parent and completes it after the final bill', () => {
+  const parent = order({ id: 'parent', status: 'Diproses', items: [{ totalPrice: 15000 }] });
+  const paid = order({ id: 'paid', parentOrderId: 'parent', isSplitBill: true });
+  const remaining = order({
+    id: 'remaining', items: [{ totalPrice: 5000 }], subtotal: 5000,
+    taxAmount: 550, serviceCharge: 0, total: 5550,
+  });
+  const partial = applySubBillPayment([parent], paid, remaining);
+  assert.equal(partial[0], paid);
+  assert.deepEqual(partial[1].items, remaining.items);
+  assert.equal(partial[1].total, 5550);
+  assert.equal(partial[1].status, 'Diproses');
+
+  const final = applySubBillPayment(partial, { ...paid, id: 'paid-final' });
+  assert.equal(final[2].status, 'Selesai');
+  assert.equal(final[2].kitchenStatus, 'Selesai');
 });
 

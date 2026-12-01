@@ -37,6 +37,15 @@ import { ActivationModal } from './components/Settings/ActivationModal';
 import { safeLoad, safeSave, safeGet, safeSet } from './lib/storage';
 import { applyOrderInventory } from './domain/stock';
 import {
+  applyEqualSplitProgress,
+  applySubBillPayment,
+  mergeActiveTableOrders,
+  moveActiveTableOrder,
+  toggleKitchenItem,
+  updateKitchenStatus as updateOrdersKitchenStatus,
+  updateOrderStatus as updateOrdersStatus,
+} from './domain/orders';
+import {
   recordCompletedEqualSplit,
   recordCustomerOrder,
   recordOrderPayment,
@@ -173,9 +182,7 @@ export const App: React.FC = () => {
     }
 
     // Set status to cancelled
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: 'Dibatalkan' } : o))
-    );
+    setOrders((prev) => updateOrdersStatus(prev, orderId, 'Dibatalkan'));
   };
 
   // Handler: Update order status (for Pre-Order lifecycle: Diproses -> Siap Diambil -> Selesai)
@@ -183,117 +190,27 @@ export const App: React.FC = () => {
     orderId: string,
     newStatus: 'Selesai' | 'Siap Diambil' | 'Diproses'
   ) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    );
+    setOrders((prev) => updateOrdersStatus(prev, orderId, newStatus));
   };
 
   // Handler: Update Kitchen status (KDS lifecycle: Antre -> Dimasak -> Siap Saji -> Selesai)
   const handleUpdateKitchenStatus = (orderId: string, newStatus: KitchenStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderId) return o;
-        // Also sync overall order status if ready or completed
-        let overallStatus = o.status;
-        if (newStatus === 'Siap Saji') {
-          overallStatus = o.orderType === 'Pre-Order' ? 'Siap Diambil' : 'Diproses';
-        } else if (newStatus === 'Selesai') {
-          overallStatus = 'Selesai';
-        }
-        return {
-          ...o,
-          kitchenStatus: newStatus,
-          status: overallStatus,
-        };
-      })
-    );
+    setOrders((prev) => updateOrdersKitchenStatus(prev, orderId, newStatus));
   };
 
   // Handler: Toggle kitchen item check in checklist
   const handleToggleKitchenItemCheck = (orderId: string, cartItemId: string) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderId) return o;
-        const current = o.completedItemIds || [];
-        const next = current.includes(cartItemId)
-          ? current.filter((id) => id !== cartItemId)
-          : [...current, cartItemId];
-        return { ...o, completedItemIds: next };
-      })
-    );
+    setOrders((prev) => toggleKitchenItem(prev, orderId, cartItemId));
   };
 
   // Handler: Move Table (Pindah Meja)
   const handleMoveTable = (fromTable: string, toTable: string) => {
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (
-          o.orderType === 'Dine In' &&
-          o.tableNumber === fromTable &&
-          o.status !== 'Selesai' &&
-          o.status !== 'Dibatalkan'
-        ) {
-          return {
-            ...o,
-            tableNumber: toTable,
-            notes: o.notes ? `${o.notes} (Pindah dari ${fromTable})` : `Pindah dari ${fromTable}`,
-          };
-        }
-        return o;
-      })
-    );
+    setOrders((prev) => moveActiveTableOrder(prev, fromTable, toTable));
   };
 
   // Handler: Merge Tables (Gabung Meja)
   const handleMergeTables = (sourceTable: string, targetTable: string) => {
-    const sourceOrder = orders.find(
-      (o) =>
-        o.orderType === 'Dine In' &&
-        o.tableNumber === sourceTable &&
-        o.status !== 'Selesai' &&
-        o.status !== 'Dibatalkan'
-    );
-    const targetOrder = orders.find(
-      (o) =>
-        o.orderType === 'Dine In' &&
-        o.tableNumber === targetTable &&
-        o.status !== 'Selesai' &&
-        o.status !== 'Dibatalkan'
-    );
-
-    if (!sourceOrder || !targetOrder) return;
-
-    // Combine items
-    const mergedItems = [...targetOrder.items, ...sourceOrder.items];
-    const newSubtotal = mergedItems.reduce((acc, it) => acc + it.totalPrice, 0);
-    const taxRate = settings.enableTax ? settings.taxRate : 0;
-    const newTax = Math.round(newSubtotal * (taxRate / 100));
-    const newTotal = newSubtotal + newTax;
-
-    setOrders((prev) =>
-      prev.map((o) => {
-        if (o.id === targetOrder.id) {
-          return {
-            ...o,
-            items: mergedItems,
-            subtotal: newSubtotal,
-            taxAmount: newTax,
-            total: newTotal,
-            notes: o.notes
-              ? `${o.notes} (Gabungan dari ${sourceTable})`
-              : `Gabungan dari ${sourceTable}`,
-          };
-        }
-        if (o.id === sourceOrder.id) {
-          return {
-            ...o,
-            status: 'Dibatalkan',
-            notes: `Tagihan digabung ke ${targetTable}`,
-          };
-        }
-        return o;
-      })
-    );
+    setOrders((prev) => mergeActiveTableOrders(prev, sourceTable, targetTable, settings));
   };
 
   // Handler: Hold Order To Table (Simpan Meja / Open Bill)
@@ -309,29 +226,7 @@ export const App: React.FC = () => {
   // Handler: Pay Sub-Bill from Split Bill
   const handlePaySubBill = (paidOrder: Order, remainingOrder?: Order) => {
     // Record paid sub-order into orders
-    setOrders((prev) => {
-      let nextOrders = [paidOrder, ...prev];
-      if (remainingOrder) {
-        // Update the parent active order with remaining items
-        nextOrders = nextOrders.map((o) =>
-          o.id === paidOrder.parentOrderId
-            ? {
-                ...o,
-                items: remainingOrder.items,
-                subtotal: remainingOrder.subtotal,
-                taxAmount: remainingOrder.taxAmount,
-                total: remainingOrder.total,
-              }
-            : o
-        );
-      } else if (paidOrder.parentOrderId) {
-        // If no remaining items, mark parent master order as Selesai
-        nextOrders = nextOrders.map((o) =>
-          o.id === paidOrder.parentOrderId ? { ...o, status: 'Selesai', kitchenStatus: 'Selesai' } : o
-        );
-      }
-      return nextOrders;
-    });
+    setOrders((prev) => applySubBillPayment(prev, paidOrder, remainingOrder));
 
     // Update shift metrics
     if (activeShift.status === 'Open') {
@@ -341,9 +236,7 @@ export const App: React.FC = () => {
 
   // Handler: Complete Equal Split Progress
   const handleCompleteEqualSplit = (updatedMasterOrder: Order) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === updatedMasterOrder.id ? updatedMasterOrder : o))
-    );
+    setOrders((prev) => applyEqualSplitProgress(prev, updatedMasterOrder));
 
     // If all guests paid, register total into shift
     if (updatedMasterOrder.status === 'Selesai' && activeShift.status === 'Open') {

@@ -65,6 +65,9 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
     if (order.taxAmount > 0) {
       txt += `PPN (${order.taxPercent}%) : ${formatRupiah(order.taxAmount)}\n`;
     }
+    if (order.serviceCharge > 0) {
+      txt += `Biaya Layanan: ${formatRupiah(order.serviceCharge)}\n`;
+    }
     if (order.deliveryFee && order.deliveryFee > 0) {
       txt += `Ongkir    : ${formatRupiah(order.deliveryFee)}\n`;
     }
@@ -210,6 +213,12 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
                 <div className="flex justify-between text-gray-600">
                   <span>PPN ({order.taxPercent}%)</span>
                   <span>{formatRupiah(order.taxAmount)}</span>
+                </div>
+              )}
+              {order.serviceCharge > 0 && (
+                <div className="flex justify-between text-gray-600">
+                  <span>Biaya Layanan</span>
+                  <span>{formatRupiah(order.serviceCharge)}</span>
                 </div>
               )}
               {order.deliveryFee && order.deliveryFee > 0 && (

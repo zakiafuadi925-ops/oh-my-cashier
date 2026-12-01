@@ -11,11 +11,18 @@ Perubahan dicatat berdasarkan versi paket dan pekerjaan yang diketahui. Tidak ad
 - Memisahkan perhitungan dampak stok order ke `src/domain/stock.ts`.
 - Memisahkan pencatatan pembayaran shift dan pembaruan loyalti ke `src/domain/finance.ts`.
 - Menambahkan test otomatis Node.js untuk aturan domain stok, shift dan loyalti.
+- Mempertahankan snapshot storage yang gagal validasi untuk recovery dan menolak penyimpanan data yang gagal schema.
+- Memisahkan operasi pindah/gabung meja, pembayaran split bill, dan pembaruan siklus status order ke helper domain murni.
 - Menambahkan versi schema, validasi Zod untuk seluruh koleksi backup, serta kompatibilitas backup lama.
 - Memvalidasi ulang file dan snapshot lokal sebelum restore dan mempertahankan data split payment.
 - Menambahkan API Express untuk menyimpan dan mengambil backup outlet di MongoDB dengan pemeriksaan revision.
 - Menambahkan transfer backup manual antara UI dan API dengan validasi, preview restore, dan konfirmasi overwrite.
 - Menambahkan dokumen arsitektur, deployment, kontribusi, dan changelog.
+
+### POS
+
+- Menambahkan pengaturan biaya layanan dan menerapkannya ke total POS, split bill, tagihan sementara, serta struk.
+- Menghitung biaya layanan dari subtotal setelah diskon; PPN tetap dihitung dari subtotal setelah diskon, lalu biaya layanan ditambahkan ke total.
 
 ## Versi paket saat ini
 

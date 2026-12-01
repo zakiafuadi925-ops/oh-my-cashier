@@ -18,6 +18,7 @@ Dokumen ini merangkum implementasi yang ada di repositori saat ini. Ini menjadi 
 | `src/types.ts` | Tipe produk, pelanggan, pesanan, bahan, shift, pengaturan, backup, lisensi, tema |
 | `src/mockData.ts` | Data awal yang menjadi fallback saat belum ada data lokal |
 | `src/lib/storage.ts` | Schema Zod, validasi dan migrasi nama key localStorage |
+| `src/domain/orders.ts` | Perubahan status order, alur KDS, meja, dan pembaruan split bill |
 | `src/utils/mobileStorage.ts` | Ekspor/impor JSON, snapshot lokal, validasi backup, jalur berbagi/unduh mobile |
 | `src/utils/license.ts` | Informasi lisensi lokal dan aktivasi |
 | `server/index.ts` | API backup outlet berbasis Express dan MongoDB |
@@ -32,7 +33,7 @@ Komponen fitur menerima state dan callback dari `App.tsx`. Sebelum memindahkan s
 
 ## Alur data dan penyimpanan
 
-Saat aplikasi dimuat, `App.tsx` memanggil `safeLoad` untuk produk, kategori, pelanggan, bahan, pesanan, shift dan pengaturan. Jika key `omc_*` tidak ditemukan, storage mencoba key lama `ohmycashier_*`, lalu `kasgo_*`, dan memigrasikan data valid ke key `omc_*`. Perubahan state utama ditulis kembali lewat `safeSave`.
+Saat aplikasi dimuat, `App.tsx` memanggil `safeLoad` untuk produk, kategori, pelanggan, bahan, pesanan, shift dan pengaturan. Storage mencoba key `omc_*`, lalu key lama `ohmycashier_*` dan `kasgo_*`, hanya menerima data yang lolos schema, dan memigrasikan data valid ke key `omc_*`. Kandidat yang gagal parse atau validasi disalin satu kali ke `omc_recovery_<key>` untuk pemulihan manual; jika tidak ada kandidat valid, aplikasi memakai fallback. `safeSave` menolak data yang gagal schema dan tidak mengganti nilai tersimpan.
 
 Schema storage berada di `src/lib/storage.ts`; tipe statis berada di `src/types.ts`. Keduanya harus diperbarui bersama. Schema memberi default dan validasi runtime, tetapi pada data yang gagal divalidasi `safeLoad` saat ini tetap mengembalikan hasil parse mentah. `safeSave` juga menyimpan data mentah jika validasi gagal. Karena itu Zod membantu kompatibilitas, tetapi tidak menjamin setiap data tersimpan sudah dinormalisasi.
 
@@ -87,7 +88,7 @@ Untuk Android, setup awal memerlukan Android Studio/SDK dan `npx cap add android
 Daftar ini merupakan catatan analisis, bukan klaim bug yang sudah direproduksi:
 
 1. **Lanjutkan pemisahan operasi domain dari shell UI.** Dampak stok order berada di `src/domain/stock.ts`; pencatatan pembayaran shift dan loyalti berada di `src/domain/finance.ts`. Keduanya dipakai dari handler order di `App.tsx`. Shell masih mengorkestrasi efek samping lain seperti operasi meja, penutupan shift dan pelaporan.
-2. **Perkuat validasi dan migrasi.** Jalur fallback saat schema gagal mengembalikan data parse mentah. Pertimbangkan migrasi versi eksplisit, laporan error yang bisa dipulihkan, dan pengujian fixture data lama.
+2. **Perkuat validasi dan migrasi.** Storage mempertahankan snapshot invalid di key recovery dan menguji kompatibilitas key lama. Migrasi versi eksplisit dan UI pemulihan tetap menjadi tindak lanjut.
 3. **Tetapkan batas ukuran/retensi data lokal.** Riwayat order dan snapshot JSON terus berkembang dan `localStorage` memiliki kuota terbatas. Rencanakan retensi atau perpindahan ke IndexedDB sebelum menambah beban data.
 4. **Perjelas keamanan lokal.** PIN default dan penyimpanannya dapat dilihat di kode/storage; gunakan hanya sebagai gate UI lokal. Jangan menganggapnya otorisasi kuat untuk operasi bernilai tinggi.
 5. **Tambah strategi verifikasi.** Belum ada script test otomatis. Mulai dengan pengujian fungsi perhitungan total, split bill, deduksi/pengembalian stok dan validasi backup, kemudian jalur UI kritis.

@@ -12,6 +12,7 @@ interface PreBillModalProps {
   discountNominal: number;
   discountPercent: number;
   taxAmount: number;
+  serviceCharge: number;
   taxPercent: number;
   deliveryFee?: number;
   deliveryAddress?: string;
@@ -32,6 +33,7 @@ export const PreBillModal: React.FC<PreBillModalProps> = ({
   discountNominal,
   discountPercent,
   taxAmount,
+  serviceCharge,
   taxPercent,
   deliveryFee = 0,
   deliveryAddress,
@@ -84,6 +86,9 @@ export const PreBillModal: React.FC<PreBillModalProps> = ({
     }
     if (taxAmount > 0) {
       txt += `PPN (${taxPercent}%)  : ${formatRupiah(taxAmount)}\n`;
+    }
+    if (serviceCharge > 0) {
+      txt += `Biaya Layanan: ${formatRupiah(serviceCharge)}\n`;
     }
     if (deliveryFee > 0) {
       txt += `Ongkir     : ${formatRupiah(deliveryFee)}\n`;
@@ -229,6 +234,12 @@ export const PreBillModal: React.FC<PreBillModalProps> = ({
                 <div className="flex justify-between text-gray-600">
                   <span>PPN ({taxPercent}%)</span>
                   <span>{formatRupiah(taxAmount)}</span>
+                </div>
+              )}
+              {serviceCharge > 0 && (
+                <div className="flex justify-between text-gray-600">
+                  <span>Biaya Layanan</span>
+                  <span>{formatRupiah(serviceCharge)}</span>
                 </div>
               )}
               {deliveryFee > 0 && (

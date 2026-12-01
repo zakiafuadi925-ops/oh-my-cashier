@@ -717,6 +717,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   className="w-full px-3 py-2 bg-slate-950 border border-slate-700 text-slate-100 rounded-lg outline-none font-mono disabled:bg-slate-900 disabled:text-slate-500 focus:border-orange-500 focus:ring-1 focus:ring-orange-500"
                 />
               </div>
+              <div className="p-3 bg-slate-900 rounded-xl border border-slate-700 flex items-center justify-between">
+                <div>
+                  <span className="font-bold text-slate-200 block">Terapkan Biaya Layanan</span>
+                  <span className="text-[11px] text-slate-400">Tambahkan biaya layanan ke setiap pesanan</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={formData.enableService}
+                  onChange={(e) => setFormData({ ...formData, enableService: e.target.checked })}
+                  className="w-4 h-4 text-orange-500 accent-orange-500 rounded cursor-pointer"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-300 block mb-1">Tarif Biaya Layanan (%)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  disabled={!formData.enableService}
+                  value={formData.serviceRate}
+                  onChange={(e) => setFormData({ ...formData, serviceRate: Number(e.target.value) })}
+                  className="w-full px-3 py-2 bg-slate-950 border border-slate-700 text-slate-100 rounded-lg outline-none font-mono disabled:bg-slate-900 disabled:text-slate-500 focus:border-orange-500 focus:ring-1 focus:ring-orange-500"
+                />
+              </div>
             </div>
           </div>
 

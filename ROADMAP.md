@@ -30,8 +30,8 @@ Fondasi aktual:
 - [x] Uji fungsi stok: deduksi resep, stok batas nol, bahan tidak ditemukan, dan pemulihan stok.
 - [x] Uji metrik shift: tunai, non-tunai, reversal tunai, dan split payment.
 - [x] Uji pembaruan loyalti dan poin pelanggan.
-- [ ] Uji total, pajak, pembulatan, diskon, biaya layanan, ongkir dan pembagian sisa split bill.
-- [ ] Uji migrasi storage dengan fixture data dari key lama dan field opsional yang tidak ada.
+- [x] Uji total, pajak, pembulatan, diskon, biaya layanan, ongkir dan pembagian sisa split bill.
+- [x] Uji migrasi storage dengan fixture data dari key lama dan field opsional yang tidak ada.
 
 **Selesai bila:** aturan uang/stok kritis memiliki test deterministik dan perubahan helper domain dapat diverifikasi tanpa menjalankan seluruh UI.
 
@@ -40,7 +40,7 @@ Fondasi aktual:
 - [x] Tambahkan versi schema pada backup baru dan migrasikan backup lama tanpa versi.
 - [x] Validasi koleksi produk, kategori, pelanggan, bahan, order, shift dan pengaturan sebelum restore; tampilkan lokasi field yang tidak valid.
 - [x] Validasi ulang file dan snapshot tepat sebelum restore agar payload tidak valid tidak diterapkan.
-- [ ] Tinjau penanganan schema gagal di `safeLoad`/ `safeSave`; hindari meneruskan data rusak seolah sudah tervalidasi.
+- [x] Tinjau penanganan schema gagal di `safeLoad`/ `safeSave`; hindari meneruskan data rusak seolah sudah tervalidasi.
 - [x] Tambahkan versi aplikasi, versi schema, waktu ekspor dan jumlah koleksi pada backup.
 - [x] Pertahankan data split payment ketika backup divalidasi dan dipulihkan.
 
@@ -48,7 +48,7 @@ Fondasi aktual:
 
 ### 1.3 Pecah orkestrasi transaksi dari App
 
-- [ ] Lanjutkan ekstraksi operasi meja dan siklus status ke helper domain.
+- [x] Lanjutkan ekstraksi operasi meja dan siklus status ke helper domain.
 - [ ] Satukan penerapan efek order (stok, shift, pelanggan) dalam operasi yang idempoten atau terdokumentasi jelas.
 - [ ] Tangani secara eksplisit order Draft/open bill, pembayaran parsial dan pembatalan agar efek kas/stok tidak ganda.
 - [ ] Pertahankan komponen UI dan callback selama refaktor bertahap.

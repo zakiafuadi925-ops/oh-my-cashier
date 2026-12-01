@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { safeLoad } from '../src/lib/storage.ts';
+import { safeLoad, safeSave } from '../src/lib/storage.ts';
 
 function installLocalStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -33,7 +33,29 @@ test('migrates valid data from the previous key and fills optional schema defaul
 });
 
 test('uses fallback when a legacy storage value is malformed JSON', () => {
-  installLocalStorage({ kasgo_categories: '{bad json' });
+  const values = installLocalStorage({ kasgo_categories: '{bad json' });
   const fallback = ['Minuman'];
   assert.deepEqual(safeLoad('omc_categories', fallback), fallback);
+  assert.equal(values.get('omc_recovery_kasgo_categories'), '{bad json');
+});
+
+test('preserves an invalid current value and recovers from a valid legacy key', () => {
+  const values = installLocalStorage({
+    omc_categories: JSON.stringify(['valid', 42]),
+    ohmycashier_categories: JSON.stringify(['Minuman', 'Makanan']),
+  });
+
+  assert.deepEqual(safeLoad('omc_categories', []), ['Minuman', 'Makanan']);
+  assert.equal(values.get('omc_recovery_omc_categories'), JSON.stringify(['valid', 42]));
+  assert.deepEqual(JSON.parse(values.get('omc_categories')), ['Minuman', 'Makanan']);
+});
+
+test('skips saving values that fail their storage schema', () => {
+  const values = installLocalStorage({ omc_categories: JSON.stringify(['Minuman']) });
+
+  safeSave('omc_categories', ['Minuman', 42]);
+  assert.deepEqual(JSON.parse(values.get('omc_categories')), ['Minuman']);
+
+  safeSave('omc_products', [{ id: 'missing-required-fields' }]);
+  assert.equal(values.has('omc_products'), false);
 });
