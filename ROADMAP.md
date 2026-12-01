@@ -49,7 +49,7 @@ Fondasi aktual:
 ### 1.3 Pecah orkestrasi transaksi dari App
 
 - [x] Lanjutkan ekstraksi operasi meja dan siklus status ke helper domain.
-- [ ] Satukan penerapan efek order (stok, shift, pelanggan) dalam operasi yang idempoten atau terdokumentasi jelas.
+- [x] Satukan penerapan efek order (stok, shift, pelanggan) dalam operasi yang idempoten atau terdokumentasi jelas.
 - [ ] Tangani secara eksplisit order Draft/open bill, pembayaran parsial dan pembatalan agar efek kas/stok tidak ganda.
 - [ ] Pertahankan komponen UI dan callback selama refaktor bertahap.
 

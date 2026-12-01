@@ -35,7 +35,7 @@ Komponen fitur menerima state dan callback dari `App.tsx`. Sebelum memindahkan s
 
 Saat aplikasi dimuat, `App.tsx` memanggil `safeLoad` untuk produk, kategori, pelanggan, bahan, pesanan, shift dan pengaturan. Storage mencoba key `omc_*`, lalu key lama `ohmycashier_*` dan `kasgo_*`, hanya menerima data yang lolos schema, dan memigrasikan data valid ke key `omc_*`. Kandidat yang gagal parse atau validasi disalin satu kali ke `omc_recovery_<key>` untuk pemulihan manual; jika tidak ada kandidat valid, aplikasi memakai fallback. `safeSave` menolak data yang gagal schema dan tidak mengganti nilai tersimpan.
 
-Schema storage berada di `src/lib/storage.ts`; tipe statis berada di `src/types.ts`. Keduanya harus diperbarui bersama. Schema memberi default dan validasi runtime, tetapi pada data yang gagal divalidasi `safeLoad` saat ini tetap mengembalikan hasil parse mentah. `safeSave` juga menyimpan data mentah jika validasi gagal. Karena itu Zod membantu kompatibilitas, tetapi tidak menjamin setiap data tersimpan sudah dinormalisasi.
+Schema storage berada di `src/lib/storage.ts`; tipe statis berada di `src/types.ts`. Keduanya harus diperbarui bersama. Order baru menyimpan `appliedEffects` untuk melacak pengurangan/pemulihan stok, pencatatan shift dan loyalti. Order lama tanpa penanda memakai inferensi kompatibilitas berdasarkan status dan relasi split bill. Penanda ini bagian dari backup order.
 
 Key utama:
 

@@ -129,6 +129,12 @@ export const OrderSchema = z.object({
   splitBillType: z.enum(['per_item', 'equal']).optional(),
   splitBillPart: z.string().optional(),
   splitPayments: z.array(SplitPaymentPersonSchema).optional(),
+  appliedEffects: z.object({
+    inventory: z.boolean(),
+    payment: z.boolean(),
+    loyalty: z.boolean(),
+    shiftId: z.string().optional(),
+  }).optional(),
 });
 
 export const IngredientSchema = z.object({

@@ -94,6 +94,13 @@ export interface Order {
   splitBillType?: 'per_item' | 'equal';
   splitBillPart?: string;
   splitPayments?: SplitPaymentPerson[];
+  /** Persisted guard for inventory, shift, and customer effects. Missing on older saved orders. */
+  appliedEffects?: {
+    inventory: boolean;
+    payment: boolean;
+    loyalty: boolean;
+    shiftId?: string;
+  };
 }
 
 export interface SplitPaymentPerson {

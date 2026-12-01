@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   INITIAL_PRODUCTS,
   INITIAL_CATEGORIES,
@@ -49,8 +49,10 @@ import {
   recordCompletedEqualSplit,
   recordCustomerOrder,
   recordOrderPayment,
+  reverseCustomerOrder,
   reverseOrderPayment,
 } from './domain/finance';
+import { claimOrderEffect, getAppliedOrderEffects } from './domain/orderEffects';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('pos');
@@ -87,6 +89,7 @@ export const App: React.FC = () => {
   const [orders, setOrders] = useState<Order[]>(() =>
     safeLoad('omc_orders', INITIAL_ORDERS)
   );
+  const orderEffectLedger = useRef(new Set<string>());
   const [activeShift, setActiveShift] = useState<Shift>(() =>
     safeLoad('omc_shift', INITIAL_SHIFT)
   );
@@ -149,40 +152,64 @@ export const App: React.FC = () => {
 
   // Handler: When an order is successfully completed in POS
   const handleOrderCompleted = (newOrder: Order) => {
+    if (orders.some((order) => order.id === newOrder.id)
+      || !claimOrderEffect(orderEffectLedger.current, 'complete', newOrder.id)) return;
+    const paymentRecorded = activeShift.status === 'Open';
+    const trackedOrder: Order = {
+      ...newOrder,
+      appliedEffects: {
+        inventory: true,
+        payment: paymentRecorded,
+        loyalty: Boolean(newOrder.customer),
+        shiftId: paymentRecorded ? activeShift.id : undefined,
+      },
+    };
     // 1. Add to orders list
-    setOrders((prev) => [newOrder, ...prev]);
+    setOrders((prev) => [trackedOrder, ...prev]);
 
     // 2. Reduce product and recipe ingredient stocks
-    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, newOrder, 'deduct').products);
-    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, newOrder, 'deduct').ingredients);
+    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, trackedOrder, 'deduct').products);
+    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, trackedOrder, 'deduct').ingredients);
 
     // 3. Update shift metrics
-    if (activeShift.status === 'Open') {
-      setActiveShift((prev) => recordOrderPayment(prev, newOrder));
+    if (paymentRecorded) {
+      setActiveShift((prev) => prev.status === 'Open' ? recordOrderPayment(prev, trackedOrder) : prev);
     }
 
     // 4. Update customer loyalty if customer is attached
-    if (newOrder.customer) {
-      setCustomers((prev) => recordCustomerOrder(prev, newOrder));
+    if (trackedOrder.appliedEffects?.loyalty) {
+      setCustomers((prev) => recordCustomerOrder(prev, trackedOrder));
     }
   };
 
   // Handler: Void / Cancel order
   const handleCancelOrder = (orderId: string) => {
     const targetOrder = orders.find((o) => o.id === orderId);
-    if (!targetOrder || targetOrder.status === 'Dibatalkan') return;
+    if (!targetOrder || targetOrder.status === 'Dibatalkan'
+      || !claimOrderEffect(orderEffectLedger.current, 'cancel', orderId)) return;
+    const effects = getAppliedOrderEffects(targetOrder);
 
     // Restore product and recipe ingredient stocks
-    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, targetOrder, 'restore').products);
-    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, targetOrder, 'restore').ingredients);
+    if (effects.inventory) {
+      setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, targetOrder, 'restore').products);
+      setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, targetOrder, 'restore').ingredients);
+    }
 
-    // Rollback shift if cash
-    if (targetOrder.paymentMethod === 'Tunai' && activeShift.status === 'Open') {
-      setActiveShift((prev) => reverseOrderPayment(prev, targetOrder));
+    // Reverse the recorded payment effect in its original shift.
+    if (effects.payment && activeShift.status === 'Open'
+      && (!effects.shiftId || effects.shiftId === activeShift.id)) {
+      setActiveShift((prev) => prev.id === activeShift.id && prev.status === 'Open'
+        ? reverseOrderPayment(prev, targetOrder)
+        : prev);
+    }
+    if (effects.loyalty) {
+      setCustomers((prev) => reverseCustomerOrder(prev, targetOrder));
     }
 
     // Set status to cancelled
-    setOrders((prev) => updateOrdersStatus(prev, orderId, 'Dibatalkan'));
+    setOrders((prev) => prev.map((order) => order.id === orderId
+      ? { ...order, status: 'Dibatalkan', appliedEffects: { inventory: false, payment: false, loyalty: false } }
+      : order));
   };
 
   // Handler: Update order status (for Pre-Order lifecycle: Diproses -> Siap Diambil -> Selesai)
@@ -215,32 +242,73 @@ export const App: React.FC = () => {
 
   // Handler: Hold Order To Table (Simpan Meja / Open Bill)
   const handleHoldOrderToTable = (holdOrder: Order) => {
+    if (orders.some((order) => order.id === holdOrder.id)
+      || !claimOrderEffect(orderEffectLedger.current, 'hold', holdOrder.id)) return;
+    const trackedOrder: Order = {
+      ...holdOrder,
+      appliedEffects: { inventory: true, payment: false, loyalty: false },
+    };
     // 1. Add to orders
-    setOrders((prev) => [holdOrder, ...prev]);
+    setOrders((prev) => [trackedOrder, ...prev]);
 
     // 2. Reduce product and recipe ingredient stocks
-    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, holdOrder, 'deduct').products);
-    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, holdOrder, 'deduct').ingredients);
+    setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, trackedOrder, 'deduct').products);
+    setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, trackedOrder, 'deduct').ingredients);
   };
 
   // Handler: Pay Sub-Bill from Split Bill
   const handlePaySubBill = (paidOrder: Order, remainingOrder?: Order) => {
+    if (orders.some((order) => order.id === paidOrder.id)
+      || !claimOrderEffect(orderEffectLedger.current, 'sub-bill', paidOrder.id)) return;
+    const paymentRecorded = activeShift.status === 'Open';
+    const trackedOrder: Order = {
+      ...paidOrder,
+      appliedEffects: {
+        // The parent bill already deducted these items; this flag lets void restore this sub-bill's share.
+        inventory: true,
+        payment: paymentRecorded,
+        loyalty: false,
+        shiftId: paymentRecorded ? activeShift.id : undefined,
+      },
+    };
     // Record paid sub-order into orders
-    setOrders((prev) => applySubBillPayment(prev, paidOrder, remainingOrder));
+    setOrders((prev) => applySubBillPayment(prev, trackedOrder, remainingOrder));
 
     // Update shift metrics
-    if (activeShift.status === 'Open') {
-      setActiveShift((prev) => recordOrderPayment(prev, paidOrder));
+    if (paymentRecorded) {
+      setActiveShift((prev) => prev.status === 'Open' ? recordOrderPayment(prev, trackedOrder) : prev);
     }
   };
 
   // Handler: Complete Equal Split Progress
   const handleCompleteEqualSplit = (updatedMasterOrder: Order) => {
-    setOrders((prev) => applyEqualSplitProgress(prev, updatedMasterOrder));
+    const existingOrder = orders.find((order) => order.id === updatedMasterOrder.id);
+    const previousEffects = getAppliedOrderEffects(existingOrder ?? updatedMasterOrder);
+    const isComplete = updatedMasterOrder.status === 'Selesai';
+    const isFirstCompletion = isComplete && existingOrder?.status !== 'Selesai';
+    const recordPayment = isFirstCompletion && !previousEffects.payment
+      && activeShift.status === 'Open'
+      && claimOrderEffect(orderEffectLedger.current, 'equal-split-payment', updatedMasterOrder.id);
+    const recordLoyalty = isFirstCompletion && Boolean(updatedMasterOrder.customer)
+      && !previousEffects.loyalty
+      && claimOrderEffect(orderEffectLedger.current, 'equal-split-loyalty', updatedMasterOrder.id);
+    const trackedOrder: Order = {
+      ...updatedMasterOrder,
+      appliedEffects: {
+        ...previousEffects,
+        payment: previousEffects.payment || recordPayment,
+        loyalty: previousEffects.loyalty || recordLoyalty,
+        shiftId: recordPayment ? activeShift.id : previousEffects.shiftId,
+      },
+    };
+    setOrders((prev) => applyEqualSplitProgress(prev, trackedOrder));
 
     // If all guests paid, register total into shift
-    if (updatedMasterOrder.status === 'Selesai' && activeShift.status === 'Open') {
-      setActiveShift((prev) => recordCompletedEqualSplit(prev, updatedMasterOrder));
+    if (recordPayment) {
+      setActiveShift((prev) => prev.status === 'Open' ? recordCompletedEqualSplit(prev, trackedOrder) : prev);
+    }
+    if (recordLoyalty) {
+      setCustomers((prev) => recordCustomerOrder(prev, trackedOrder));
     }
   };
 

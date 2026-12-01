@@ -13,6 +13,8 @@ Perubahan dicatat berdasarkan versi paket dan pekerjaan yang diketahui. Tidak ad
 - Menambahkan test otomatis Node.js untuk aturan domain stok, shift dan loyalti.
 - Mempertahankan snapshot storage yang gagal validasi untuk recovery dan menolak penyimpanan data yang gagal schema.
 - Memisahkan operasi pindah/gabung meja, pembayaran split bill, dan pembaruan siklus status order ke helper domain murni.
+- Menyimpan penanda efek order dan mencegah penerapan ganda pada penyelesaian, open bill, pembayaran split, serta pembatalan.
+- Membalik pencatatan pembayaran non-tunai dan loyalti ketika transaksi dibatalkan.
 - Menambahkan versi schema, validasi Zod untuk seluruh koleksi backup, serta kompatibilitas backup lama.
 - Memvalidasi ulang file dan snapshot lokal sebelum restore dan mempertahankan data split payment.
 - Menambahkan API Express untuk menyimpan dan mengambil backup outlet di MongoDB dengan pemeriksaan revision.

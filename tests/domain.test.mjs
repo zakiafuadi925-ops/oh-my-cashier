@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { recordCompletedEqualSplit, recordCustomerOrder, recordOrderPayment, reverseOrderPayment } from '../src/domain/finance.ts';
+import { recordCompletedEqualSplit, recordCustomerOrder, recordOrderPayment, reverseCustomerOrder, reverseOrderPayment } from '../src/domain/finance.ts';
 import { applyOrderInventory } from '../src/domain/stock.ts';
 import { calculateOrderTotals, splitAmountEvenly } from '../src/domain/totals.ts';
 import {
@@ -12,6 +12,7 @@ import {
   updateKitchenStatus,
   updateOrderStatus,
 } from '../src/domain/orders.ts';
+import { claimOrderEffect, getAppliedOrderEffects } from '../src/domain/orderEffects.ts';
 
 const shift = {
   id: 'shift-1',
@@ -123,20 +124,30 @@ test('records cash and non-cash sales in the proper shift fields', () => {
   );
 });
 
-test('reverses only cash and clamps reversal at zero', () => {
+test('reverses cash and non-cash sales and clamps reversals at zero', () => {
   const paid = recordOrderPayment(shift, order({ total: 45000, paymentMethod: 'Tunai' }));
   assert.deepEqual(
     reverseOrderPayment(paid, order({ total: 45000, paymentMethod: 'Tunai' })),
     shift,
   );
-  assert.deepEqual(
-    reverseOrderPayment(shift, order({ total: 45000, paymentMethod: 'QRIS' })),
-    shift,
-  );
+  assert.equal(reverseOrderPayment(shift, order({ total: 10000, paymentMethod: 'QRIS' })).nonCashSales, 20000);
   assert.equal(
     reverseOrderPayment(shift, order({ total: 200000, paymentMethod: 'Tunai' })).cashSales,
     0,
   );
+});
+
+test('reverses paid equal-split totals across their recorded payment methods', () => {
+  const split = order({
+    splitBillType: 'equal',
+    splitPayments: [
+      { isPaid: true, paymentMethod: 'Tunai', amount: 15000 },
+      { isPaid: true, paymentMethod: 'QRIS', amount: 25000 },
+      { isPaid: false, paymentMethod: 'Tunai', amount: 10000 },
+    ],
+  });
+  const paidShift = recordCompletedEqualSplit(shift, split);
+  assert.deepEqual(reverseOrderPayment(paidShift, split), shift);
 });
 
 test('records only paid equal-split amounts by payment method', () => {
@@ -175,6 +186,28 @@ test('updates loyalty counters and awards one point per Rp 10.000', () => {
   assert.equal(updated[1], customers[1]);
   assert.equal(customer.points, 2);
   assert.equal(recordCustomerOrder(customers, order()), customers);
+});
+
+test('reverses loyalty effects and infers effect flags for legacy orders', () => {
+  const customer = { id: 'c1', name: 'Pelanggan', phone: '', tier: 'Reguler', points: 3, totalOrders: 2, totalSpent: 25000 };
+  const updated = reverseCustomerOrder([customer], order({ total: 15000, customer: { id: 'c1' } }));
+  assert.deepEqual(updated[0], { ...customer, points: 2, totalOrders: 1, totalSpent: 10000 });
+
+  assert.deepEqual(getAppliedOrderEffects(order({ status: 'Selesai', amountPaid: 12000, customer: { id: 'c1' } })), {
+    inventory: true, payment: true, loyalty: true,
+  });
+  assert.deepEqual(getAppliedOrderEffects(order({ status: 'Diproses' })), {
+    inventory: true, payment: false, loyalty: false,
+  });
+  assert.deepEqual(getAppliedOrderEffects(order({ status: 'Selesai' })), {
+    inventory: true, payment: false, loyalty: false,
+  });
+  assert.deepEqual(getAppliedOrderEffects(order({ status: 'Selesai', amountPaid: 5000, isSplitBill: true, parentOrderId: 'parent' })), {
+    inventory: true, payment: true, loyalty: false,
+  });
+  const ledger = new Set();
+  assert.equal(claimOrderEffect(ledger, 'cancel', 'o1'), true);
+  assert.equal(claimOrderEffect(ledger, 'cancel', 'o1'), false);
 });
 
 test('calculates discounted taxable totals, rounded tax, and delivery fee', () => {
