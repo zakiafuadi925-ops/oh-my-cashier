@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Order, CartItem, StoreSettings, PaymentMethod, SplitPaymentPerson } from '../../types';
 import { formatRupiah, formatDate } from '../../utils/format';
+import { calculateOrderTotals, splitAmountEvenly } from '../../domain/totals';
 import { playSound } from '../../utils/audio';
 import {
   X,
@@ -119,9 +120,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   const getSubBillCalculation = (billIdx: number) => {
     const items = getSubBillItems(billIdx);
     const subtotal = items.reduce((acc, it) => acc + it.totalPrice, 0);
-    const taxRate = settings.enableTax ? settings.taxRate : 0;
-    const taxAmount = Math.round(subtotal * (taxRate / 100));
-    const total = subtotal + taxAmount;
+    const { taxAmount, total } = calculateOrderTotals({ subtotal, taxRate: settings.enableTax ? settings.taxRate : 0 });
     return { items, subtotal, taxAmount, total };
   };
 
@@ -169,14 +168,14 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     let remainingOrder: Order | undefined = undefined;
     if (remainingItems.length > 0) {
       const remSubtotal = remainingItems.reduce((acc, it) => acc + it.totalPrice, 0);
-      const remTax = Math.round(remSubtotal * ((settings.enableTax ? settings.taxRate : 0) / 100));
+      const { taxAmount: remTax, total: remTotal } = calculateOrderTotals({ subtotal: remSubtotal, taxRate: settings.enableTax ? settings.taxRate : 0 });
       remainingOrder = {
         ...order,
         id: `${order.id}-rem-${Date.now().toString().slice(-4)}`,
         items: remainingItems,
         subtotal: remSubtotal,
         taxAmount: remTax,
-        total: remSubtotal + remTax,
+        total: remTotal,
         status: 'Diproses',
         notes: `Sisa pisah tagihan dari ${order.orderNumber}`,
       };
@@ -222,13 +221,11 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   const handleUpdateNumPersons = (newCount: number) => {
     if (newCount < 2 || newCount > 10) return;
     setNumPersons(newCount);
-    const baseAmount = Math.floor(order.total / newCount);
-    const remainder = order.total - baseAmount * newCount;
+    const amounts = splitAmountEvenly(order.total, newCount);
 
     const newPayments: SplitPaymentPerson[] = [];
     for (let i = 1; i <= newCount; i++) {
-      // Last person gets the remaining odd rupiah so sum is 100% exact
-      const amount = i === newCount ? baseAmount + remainder : baseAmount;
+      const amount = amounts[i - 1];
       newPayments.push({
         guestIndex: i,
         guestName: `Tamu ${i}`,

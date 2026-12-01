@@ -19,6 +19,7 @@ import { KitchenTicketModal } from '../Kitchen/KitchenTicketModal';
 import { CupLabelModal } from '../Kitchen/CupLabelModal';
 import { TableManagementModal } from '../Tables/TableManagementModal';
 import { SplitBillModal } from '../Tables/SplitBillModal';
+import { calculateOrderTotals } from '../../domain/totals';
 import {
   Search,
   ShoppingCart,
@@ -241,10 +242,13 @@ export const POSView: React.FC<POSViewProps> = ({
     discountPercent > 0
       ? (subtotal * discountPercent) / 100
       : customDiscountNominal;
-  const taxableAmount = Math.max(0, subtotal - calculatedDiscount);
-  const taxAmount = settings.enableTax ? Math.round((taxableAmount * settings.taxRate) / 100) : 0;
   const effectiveDeliveryFee = orderType === 'Delivery' ? deliveryFee : 0;
-  const grandTotal = taxableAmount + taxAmount + effectiveDeliveryFee;
+  const { taxableAmount, taxAmount, total: grandTotal } = calculateOrderTotals({
+    subtotal,
+    discountAmount: calculatedDiscount,
+    taxRate: settings.enableTax ? settings.taxRate : 0,
+    deliveryFee: effectiveDeliveryFee,
+  });
 
   // Total HPP for profit tracking
   const totalCost = cart.reduce((sum, item) => sum + item.product.costPrice * item.quantity, 0);

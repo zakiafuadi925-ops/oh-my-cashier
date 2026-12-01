@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import { recordCompletedEqualSplit, recordCustomerOrder, recordOrderPayment, reverseOrderPayment } from '../src/domain/finance.ts';
 import { applyOrderInventory } from '../src/domain/stock.ts';
+import { calculateOrderTotals, splitAmountEvenly } from '../src/domain/totals.ts';
 
 const shift = {
   id: 'shift-1',
@@ -166,5 +167,31 @@ test('updates loyalty counters and awards one point per Rp 10.000', () => {
   assert.equal(updated[1], customers[1]);
   assert.equal(customer.points, 2);
   assert.equal(recordCustomerOrder(customers, order()), customers);
+});
+
+test('calculates discounted taxable totals, rounded tax, and delivery fee', () => {
+  assert.deepEqual(calculateOrderTotals({
+    subtotal: 10001,
+    discountAmount: 1500,
+    taxRate: 11,
+    deliveryFee: 10000,
+  }), {
+    discountAmount: 1500,
+    taxableAmount: 8501,
+    taxAmount: 935,
+    deliveryFee: 10000,
+    total: 19436,
+  });
+});
+
+test('does not let a nominal discount make the taxable total negative', () => {
+  assert.equal(calculateOrderTotals({ subtotal: 5000, discountAmount: 7000, taxRate: 11 }).total, 0);
+});
+
+test('splits uneven totals exactly and assigns remainder to the last guest', () => {
+  assert.deepEqual(splitAmountEvenly(10001, 3), [3333, 3333, 3335]);
+  assert.equal(splitAmountEvenly(10001, 3).reduce((sum, amount) => sum + amount, 0), 10001);
+  assert.deepEqual(splitAmountEvenly(10001, 1), [10001]);
+  assert.deepEqual(splitAmountEvenly(10001, 0), []);
 });
 
