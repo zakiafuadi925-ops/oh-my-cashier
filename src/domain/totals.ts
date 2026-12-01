@@ -30,3 +30,10 @@ export function splitAmountEvenly(total: number, count: number): number[] {
   const remainder = total - baseAmount * count;
   return Array.from({ length: count }, (_, index) => index === count - 1 ? baseAmount + remainder : baseAmount);
 }
+
+/** Allocate a proportional share of an outstanding discount to one part of a split bill. */
+export function allocateSplitDiscount(partSubtotal: number, remainingSubtotal: number, remainingDiscount: number): number {
+  if (partSubtotal <= 0 || remainingSubtotal <= 0 || remainingDiscount <= 0) return 0;
+  if (partSubtotal >= remainingSubtotal) return remainingDiscount;
+  return Math.min(remainingDiscount, Math.round((remainingDiscount * partSubtotal) / remainingSubtotal));
+}

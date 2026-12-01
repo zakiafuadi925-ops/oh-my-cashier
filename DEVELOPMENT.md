@@ -35,7 +35,7 @@ Komponen fitur menerima state dan callback dari `App.tsx`. Sebelum memindahkan s
 
 Saat aplikasi dimuat, `App.tsx` memanggil `safeLoad` untuk produk, kategori, pelanggan, bahan, pesanan, shift dan pengaturan. Storage mencoba key `omc_*`, lalu key lama `ohmycashier_*` dan `kasgo_*`, hanya menerima data yang lolos schema, dan memigrasikan data valid ke key `omc_*`. Kandidat yang gagal parse atau validasi disalin satu kali ke `omc_recovery_<key>` untuk pemulihan manual; jika tidak ada kandidat valid, aplikasi memakai fallback. `safeSave` menolak data yang gagal schema dan tidak mengganti nilai tersimpan.
 
-Schema storage berada di `src/lib/storage.ts`; tipe statis berada di `src/types.ts`. Keduanya harus diperbarui bersama. Order baru menyimpan `appliedEffects` untuk melacak pengurangan/pemulihan stok, pencatatan shift dan loyalti. Order lama tanpa penanda memakai inferensi kompatibilitas berdasarkan status dan relasi split bill. Penanda ini bagian dari backup order.
+Schema storage berada di `src/lib/storage.ts`; tipe statis berada di `src/types.ts`. Keduanya harus diperbarui bersama. Order baru menyimpan `appliedEffects` untuk melacak pengurangan/pemulihan stok, pencatatan shift dan loyalti. Pembayaran split sama rata mencatat `shiftRecorded` per tamu dan `recordedShiftId` bila masuk ke shift terbuka; pembayaran parsial tidak dihitung dua kali, dan pembatalan hanya membalik nominal pada shift yang cocok. Order lama tanpa penanda memakai inferensi kompatibilitas berdasarkan status, jumlah dibayar, dan relasi split bill. Penanda ini bagian dari backup order.
 
 Key utama:
 

@@ -50,7 +50,7 @@ Fondasi aktual:
 
 - [x] Lanjutkan ekstraksi operasi meja dan siklus status ke helper domain.
 - [x] Satukan penerapan efek order (stok, shift, pelanggan) dalam operasi yang idempoten atau terdokumentasi jelas.
-- [ ] Tangani secara eksplisit order Draft/open bill, pembayaran parsial dan pembatalan agar efek kas/stok tidak ganda.
+- [x] Tangani secara eksplisit order Draft/open bill, pembayaran parsial dan pembatalan agar efek kas/stok tidak ganda.
 - [ ] Pertahankan komponen UI dan callback selama refaktor bertahap.
 
 **Selesai bila:** operasi domain kritis terisolasi, punya test, dan `App.tsx` terutama menghubungkan state dengan UI.

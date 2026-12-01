@@ -111,6 +111,8 @@ export interface SplitPaymentPerson {
   isPaid: boolean;
   paidAt?: string;
   cashierName?: string;
+  recordedShiftId?: string;
+  shiftRecorded?: boolean;
 }
 
 export interface Ingredient {

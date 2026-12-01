@@ -1,4 +1,4 @@
-import type { Customer, Order, Shift } from '../types';
+import type { Customer, Order, Shift, SplitPaymentPerson } from '../types';
 
 export function recordOrderPayment(shift: Shift, order: Order): Shift {
   const isCash = order.paymentMethod === 'Tunai';
@@ -12,7 +12,11 @@ export function recordOrderPayment(shift: Shift, order: Order): Shift {
 
 export function reverseOrderPayment(shift: Shift, order: Order): Shift {
   if (order.splitBillType === 'equal' && order.splitPayments) {
-    const paidPayments = order.splitPayments.filter((payment) => payment.isPaid);
+    const paidPayments = order.splitPayments.filter((payment) => {
+      if (!payment.isPaid) return false;
+      const hasRecordedShift = order.splitPayments?.some((entry) => entry.recordedShiftId);
+      return hasRecordedShift ? payment.recordedShiftId === shift.id : true;
+    });
     const cashAmount = paidPayments
       .filter((payment) => payment.paymentMethod === 'Tunai')
       .reduce((sum, payment) => sum + payment.amount, 0);
@@ -50,8 +54,7 @@ export function reverseCustomerOrder(customers: Customer[], order: Order): Custo
     : customer);
 }
 
-export function recordCompletedEqualSplit(shift: Shift, order: Order): Shift {
-  const paidPayments = (order.splitPayments ?? []).filter((payment) => payment.isPaid);
+export function recordEqualSplitPayments(shift: Shift, paidPayments: SplitPaymentPerson[]): Shift {
   const cashSum = paidPayments
     .filter((payment) => payment.paymentMethod === 'Tunai')
     .reduce((sum, payment) => sum + payment.amount, 0);
@@ -65,6 +68,10 @@ export function recordCompletedEqualSplit(shift: Shift, order: Order): Shift {
     nonCashSales: shift.nonCashSales + nonCashSum,
     expectedCash: shift.expectedCash + cashSum,
   };
+}
+
+export function recordCompletedEqualSplit(shift: Shift, order: Order): Shift {
+  return recordEqualSplitPayments(shift, (order.splitPayments ?? []).filter((payment) => payment.isPaid));
 }
 
 export function recordCustomerOrder(customers: Customer[], order: Order): Customer[] {

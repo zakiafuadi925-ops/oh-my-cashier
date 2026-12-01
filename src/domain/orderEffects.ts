@@ -15,7 +15,8 @@ export function getAppliedOrderEffects(order: Order): AppliedOrderEffects {
   const paidSplitAmount = (order.splitPayments ?? [])
     .filter((payment) => payment.isPaid)
     .reduce((sum, payment) => sum + payment.amount, 0);
-  const payment = !wasCancelled && (order.amountPaid > 0 || paidSplitAmount > 0);
+  const payment = !wasCancelled && (order.amountPaid > 0
+    || (order.status === 'Selesai' && paidSplitAmount > 0));
   const loyalty = payment && Boolean(order.customer) && !order.isSplitBill;
   return { inventory, payment, loyalty };
 }
@@ -25,4 +26,15 @@ export function claimOrderEffect(ledger: Set<string>, effect: string, orderId: s
   if (ledger.has(key)) return false;
   ledger.add(key);
   return true;
+}
+
+export function getNewlyPaidSplitPayments(previousOrder: Order | undefined, updatedOrder: Order) {
+  const previousPayments = previousOrder?.splitPayments ?? [];
+  const legacyFinalSave = updatedOrder.status === 'Selesai'
+    && previousOrder?.status !== 'Selesai';
+  return (updatedOrder.splitPayments ?? []).filter((payment) => {
+    if (!payment.isPaid || payment.recordedShiftId || payment.shiftRecorded) return false;
+    const previous = previousPayments.find((entry) => entry.guestIndex === payment.guestIndex);
+    return !previous?.isPaid || legacyFinalSave;
+  });
 }

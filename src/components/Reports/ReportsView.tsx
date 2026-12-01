@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Order, Product, Customer, Ingredient } from '../../types';
 import { formatRupiah } from '../../utils/format';
+import { isRevenueOrder } from '../../domain/orders';
 import {
   BarChart3,
   TrendingUp,
@@ -31,7 +32,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 }) => {
   const [activeReportTab, setActiveReportTab] = useState<'sales' | 'margin' | 'loyalty' | 'expiry'>('sales');
 
-  const validOrders = orders.filter((o) => o.status === 'Selesai');
+  const validOrders = orders.filter(isRevenueOrder);
   const totalOmset = validOrders.reduce((sum, o) => sum + o.total, 0);
   const totalCost = validOrders.reduce((sum, o) => sum + o.totalCost, 0);
   const totalProfit = validOrders.reduce((sum, o) => sum + o.grossProfit, 0);

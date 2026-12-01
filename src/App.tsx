@@ -39,6 +39,7 @@ import { applyOrderInventory } from './domain/stock';
 import {
   applyEqualSplitProgress,
   applySubBillPayment,
+  cancelOrderAndReopenParent,
   mergeActiveTableOrders,
   moveActiveTableOrder,
   toggleKitchenItem,
@@ -46,13 +47,13 @@ import {
   updateOrderStatus as updateOrdersStatus,
 } from './domain/orders';
 import {
-  recordCompletedEqualSplit,
   recordCustomerOrder,
+  recordEqualSplitPayments,
   recordOrderPayment,
   reverseCustomerOrder,
   reverseOrderPayment,
 } from './domain/finance';
-import { claimOrderEffect, getAppliedOrderEffects } from './domain/orderEffects';
+import { claimOrderEffect, getAppliedOrderEffects, getNewlyPaidSplitPayments } from './domain/orderEffects';
 
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('pos');
@@ -188,16 +189,18 @@ export const App: React.FC = () => {
     if (!targetOrder || targetOrder.status === 'Dibatalkan'
       || !claimOrderEffect(orderEffectLedger.current, 'cancel', orderId)) return;
     const effects = getAppliedOrderEffects(targetOrder);
+    const cancellation = cancelOrderAndReopenParent(orders, orderId, settings);
 
-    // Restore product and recipe ingredient stocks
-    if (effects.inventory) {
+    // Restore product and recipe stock unless the returned sub-bill items move back to its parent.
+    if (cancellation.restoreInventory) {
       setProducts((prev) => applyOrderInventory({ products: prev, ingredients: [] }, targetOrder, 'restore').products);
       setIngredients((prev) => applyOrderInventory({ products: [], ingredients: prev }, targetOrder, 'restore').ingredients);
     }
 
     // Reverse the recorded payment effect in its original shift.
+    const isEqualSplit = targetOrder.splitBillType === 'equal';
     if (effects.payment && activeShift.status === 'Open'
-      && (!effects.shiftId || effects.shiftId === activeShift.id)) {
+      && (isEqualSplit || !effects.shiftId || effects.shiftId === activeShift.id)) {
       setActiveShift((prev) => prev.id === activeShift.id && prev.status === 'Open'
         ? reverseOrderPayment(prev, targetOrder)
         : prev);
@@ -207,9 +210,7 @@ export const App: React.FC = () => {
     }
 
     // Set status to cancelled
-    setOrders((prev) => prev.map((order) => order.id === orderId
-      ? { ...order, status: 'Dibatalkan', appliedEffects: { inventory: false, payment: false, loyalty: false } }
-      : order));
+    setOrders((prev) => cancelOrderAndReopenParent(prev, orderId, settings).orders);
   };
 
   // Handler: Update order status (for Pre-Order lifecycle: Diproses -> Siap Diambil -> Selesai)
@@ -286,14 +287,26 @@ export const App: React.FC = () => {
     const previousEffects = getAppliedOrderEffects(existingOrder ?? updatedMasterOrder);
     const isComplete = updatedMasterOrder.status === 'Selesai';
     const isFirstCompletion = isComplete && existingOrder?.status !== 'Selesai';
-    const recordPayment = isFirstCompletion && !previousEffects.payment
-      && activeShift.status === 'Open'
-      && claimOrderEffect(orderEffectLedger.current, 'equal-split-payment', updatedMasterOrder.id);
+    const newlyPaidPayments = getNewlyPaidSplitPayments(existingOrder, updatedMasterOrder);
+    const newlyPaidGuestIndexes = new Set(newlyPaidPayments.map((payment) => payment.guestIndex));
+    const newlyRecordedPayments: NonNullable<Order['splitPayments']> = [];
+    const splitPayments = (updatedMasterOrder.splitPayments ?? []).map((payment) => {
+      if (!newlyPaidGuestIndexes.has(payment.guestIndex)) return payment;
+      if (activeShift.status !== 'Open') return { ...payment, shiftRecorded: true };
+      if (!claimOrderEffect(orderEffectLedger.current, `equal-split-${payment.guestIndex}`, updatedMasterOrder.id)) {
+        return { ...payment, shiftRecorded: true };
+      }
+      const recordedPayment = { ...payment, recordedShiftId: activeShift.id, shiftRecorded: true };
+      newlyRecordedPayments.push(recordedPayment);
+      return recordedPayment;
+    });
+    const recordPayment = newlyRecordedPayments.length > 0;
     const recordLoyalty = isFirstCompletion && Boolean(updatedMasterOrder.customer)
       && !previousEffects.loyalty
       && claimOrderEffect(orderEffectLedger.current, 'equal-split-loyalty', updatedMasterOrder.id);
     const trackedOrder: Order = {
       ...updatedMasterOrder,
+      splitPayments,
       appliedEffects: {
         ...previousEffects,
         payment: previousEffects.payment || recordPayment,
@@ -303,9 +316,11 @@ export const App: React.FC = () => {
     };
     setOrders((prev) => applyEqualSplitProgress(prev, trackedOrder));
 
-    // If all guests paid, register total into shift
+    // Record each newly paid guest once, even while other guests still have a balance.
     if (recordPayment) {
-      setActiveShift((prev) => prev.status === 'Open' ? recordCompletedEqualSplit(prev, trackedOrder) : prev);
+      setActiveShift((prev) => prev.status === 'Open'
+        ? recordEqualSplitPayments(prev, newlyRecordedPayments)
+        : prev);
     }
     if (recordLoyalty) {
       setCustomers((prev) => recordCustomerOrder(prev, trackedOrder));

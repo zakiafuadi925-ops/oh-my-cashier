@@ -1,11 +1,17 @@
 import type { KitchenStatus, Order } from '../types';
 import { calculateOrderTotals } from './totals.ts';
+import { getAppliedOrderEffects } from './orderEffects.ts';
 
 export interface OrderTotalsSettings {
   enableTax: boolean;
   taxRate: number;
   enableService: boolean;
   serviceRate: number;
+}
+
+export function isRevenueOrder(order: Order): boolean {
+  return order.status === 'Selesai'
+    && !(order.isSplitBill && order.splitBillType === 'per_item' && !order.parentOrderId);
 }
 
 function isActiveDineInOrder(order: Order, tableNumber: string): boolean {
@@ -116,14 +122,89 @@ export function applySubBillPayment(orders: Order[], paidOrder: Order, remaining
           taxAmount: remainingOrder.taxAmount,
           serviceCharge: remainingOrder.serviceCharge,
           total: remainingOrder.total,
+          totalCost: remainingOrder.totalCost,
+          grossProfit: remainingOrder.grossProfit,
+          discountPercent: remainingOrder.discountPercent,
+          discountNominal: remainingOrder.discountNominal,
+          isSplitBill: true,
+          splitBillType: 'per_item',
+          splitBillPart: 'Tagihan Induk',
+          appliedEffects: { inventory: true, payment: false, loyalty: false },
         }
       : order);
   } else if (paidOrder.parentOrderId) {
     updated = updated.map((order) => order.id === paidOrder.parentOrderId
-      ? { ...order, status: 'Selesai', kitchenStatus: 'Selesai' }
+      ? {
+          ...order,
+          items: [],
+          subtotal: 0,
+          discountPercent: 0,
+          discountNominal: 0,
+          taxAmount: 0,
+          serviceCharge: 0,
+          total: 0,
+          totalCost: 0,
+          grossProfit: 0,
+          status: 'Selesai',
+          kitchenStatus: 'Selesai',
+          isSplitBill: true,
+          splitBillType: 'per_item',
+          splitBillPart: 'Tagihan Induk',
+          appliedEffects: { inventory: false, payment: false, loyalty: false },
+        }
       : order);
   }
   return updated;
+}
+
+export function cancelOrderAndReopenParent(
+  orders: Order[],
+  orderId: string,
+  settings: OrderTotalsSettings,
+): { orders: Order[]; restoreInventory: boolean } {
+  const target = orders.find((order) => order.id === orderId);
+  if (!target || target.status === 'Dibatalkan') return { orders, restoreInventory: false };
+
+  const parent = target.parentOrderId
+    ? orders.find((order) => order.id === target.parentOrderId && order.status !== 'Dibatalkan')
+    : undefined;
+  const restoreInventory = !parent && getAppliedOrderEffects(target).inventory;
+  let updated = orders.map((order) => order.id === orderId
+    ? { ...order, status: 'Dibatalkan' as const, appliedEffects: { inventory: false, payment: false, loyalty: false } }
+    : order);
+
+  if (!parent) return { orders: updated, restoreInventory };
+
+  const items = [...parent.items, ...target.items];
+  const subtotal = items.reduce((sum, item) => sum + item.totalPrice, 0);
+  const discountNominal = parent.discountNominal + target.discountNominal;
+  const totals = calculateOrderTotals({
+    subtotal,
+    discountAmount: discountNominal,
+    taxRate: settings.enableTax ? settings.taxRate : 0,
+    serviceRate: settings.enableService ? settings.serviceRate : 0,
+  });
+  updated = updated.map((order) => order.id === parent.id
+    ? {
+        ...order,
+        items,
+        subtotal,
+        discountPercent: parent.discountPercent || target.discountPercent,
+        discountNominal,
+        taxAmount: totals.taxAmount,
+        serviceCharge: totals.serviceCharge,
+        total: totals.total,
+        totalCost: items.reduce((sum, item) => sum + item.product.costPrice * item.quantity, 0),
+        grossProfit: totals.total - items.reduce((sum, item) => sum + item.product.costPrice * item.quantity, 0),
+        status: 'Diproses' as const,
+        isSplitBill: true,
+        splitBillType: 'per_item',
+        splitBillPart: 'Tagihan Induk',
+        appliedEffects: { inventory: true, payment: false, loyalty: false },
+        notes: `${order.notes ? `${order.notes} ` : ''}(Sub-bill ${target.orderNumber} dibatalkan; item dikembalikan)`,
+      }
+    : order);
+  return { orders: updated, restoreInventory: false };
 }
 
 export function applyEqualSplitProgress(orders: Order[], updatedOrder: Order): Order[] {

@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { recordCompletedEqualSplit, recordCustomerOrder, recordOrderPayment, reverseCustomerOrder, reverseOrderPayment } from '../src/domain/finance.ts';
+import { recordCompletedEqualSplit, recordCustomerOrder, recordEqualSplitPayments, recordOrderPayment, reverseCustomerOrder, reverseOrderPayment } from '../src/domain/finance.ts';
 import { applyOrderInventory } from '../src/domain/stock.ts';
-import { calculateOrderTotals, splitAmountEvenly } from '../src/domain/totals.ts';
+import { allocateSplitDiscount, calculateOrderTotals, splitAmountEvenly } from '../src/domain/totals.ts';
 import {
   applySubBillPayment,
+  cancelOrderAndReopenParent,
+  isRevenueOrder,
   mergeActiveTableOrders,
   moveActiveTableOrder,
   toggleKitchenItem,
   updateKitchenStatus,
   updateOrderStatus,
 } from '../src/domain/orders.ts';
-import { claimOrderEffect, getAppliedOrderEffects } from '../src/domain/orderEffects.ts';
+import { claimOrderEffect, getAppliedOrderEffects, getNewlyPaidSplitPayments } from '../src/domain/orderEffects.ts';
 
 const shift = {
   id: 'shift-1',
@@ -164,6 +166,18 @@ test('records only paid equal-split amounts by payment method', () => {
   assert.equal(result.expectedCash, 145000);
 });
 
+test('records partial equal-split payments separately and reverses only amounts for the open shift', () => {
+  const firstPayment = { guestIndex: 1, guestName: 'Tamu 1', amount: 15000, paymentMethod: 'Tunai', isPaid: true, recordedShiftId: 'shift-1' };
+  const secondPayment = { guestIndex: 2, guestName: 'Tamu 2', amount: 20000, paymentMethod: 'QRIS', isPaid: true, recordedShiftId: 'shift-2' };
+  const partialShift = recordEqualSplitPayments(shift, [firstPayment]);
+  assert.equal(partialShift.cashSales, 35000);
+  assert.equal(partialShift.expectedCash, 135000);
+
+  const splitOrder = order({ splitBillType: 'equal', splitPayments: [firstPayment, secondPayment] });
+  assert.equal(reverseOrderPayment(partialShift, splitOrder).cashSales, 20000);
+  assert.equal(reverseOrderPayment(partialShift, splitOrder).nonCashSales, 30000);
+});
+
 test('updates loyalty counters and awards one point per Rp 10.000', () => {
   const customer = {
     id: 'c1',
@@ -202,6 +216,22 @@ test('reverses loyalty effects and infers effect flags for legacy orders', () =>
   assert.deepEqual(getAppliedOrderEffects(order({ status: 'Selesai' })), {
     inventory: true, payment: false, loyalty: false,
   });
+  const firstGuest = { guestIndex: 1, guestName: 'Tamu 1', amount: 5000, paymentMethod: 'Tunai', isPaid: true, recordedShiftId: 'shift-1', shiftRecorded: true };
+  const secondGuest = { guestIndex: 2, guestName: 'Tamu 2', amount: 5000, paymentMethod: 'QRIS', isPaid: true };
+  assert.deepEqual(getNewlyPaidSplitPayments(
+    order({ status: 'Diproses', splitPayments: [firstGuest], appliedEffects: { inventory: true, payment: true, loyalty: false, shiftId: 'shift-1' } }),
+    order({ status: 'Selesai', splitPayments: [firstGuest, secondGuest] }),
+  ), [secondGuest]);
+  const legacyPaidGuest = { guestIndex: 3, guestName: 'Tamu 3', amount: 7000, paymentMethod: 'Tunai', isPaid: true };
+  const recordedGuest = { ...secondGuest, shiftRecorded: true };
+  assert.deepEqual(getNewlyPaidSplitPayments(
+    order({ status: 'Diproses', splitPayments: [legacyPaidGuest, recordedGuest] }),
+    order({ status: 'Selesai', splitPayments: [legacyPaidGuest, recordedGuest] }),
+  ), [legacyPaidGuest]);
+  assert.deepEqual(getNewlyPaidSplitPayments(
+    order({ status: 'Diproses', splitPayments: [firstGuest] }),
+    order({ status: 'Selesai', splitPayments: [firstGuest, secondGuest] }),
+  ), [secondGuest]);
   assert.deepEqual(getAppliedOrderEffects(order({ status: 'Selesai', amountPaid: 5000, isSplitBill: true, parentOrderId: 'parent' })), {
     inventory: true, payment: true, loyalty: false,
   });
@@ -236,6 +266,14 @@ test('splits uneven totals exactly and assigns remainder to the last guest', () 
   assert.equal(splitAmountEvenly(10001, 3).reduce((sum, amount) => sum + amount, 0), 10001);
   assert.deepEqual(splitAmountEvenly(10001, 1), [10001]);
   assert.deepEqual(splitAmountEvenly(10001, 0), []);
+});
+
+test('allocates split discounts proportionally and assigns the outstanding remainder exactly', () => {
+  const first = allocateSplitDiscount(3333, 10000, 1000);
+  const second = allocateSplitDiscount(3333, 6667, 1000 - first);
+  const last = allocateSplitDiscount(3334, 3334, 1000 - first - second);
+  assert.deepEqual([first, second, last], [333, 333, 334]);
+  assert.equal(first + second + last, 1000);
 });
 
 test('moves only active dine-in orders and leaves the source state unchanged', () => {
@@ -308,5 +346,53 @@ test('applies partial split payments to the parent and completes it after the fi
   const final = applySubBillPayment(partial, { ...paid, id: 'paid-final' });
   assert.equal(final[2].status, 'Selesai');
   assert.equal(final[2].kitchenStatus, 'Selesai');
+  assert.deepEqual(final[2].items, []);
+  assert.equal(final[2].total, 0);
+  assert.equal(isRevenueOrder(final[2]), false);
+  assert.equal(isRevenueOrder({ ...paid, status: 'Selesai' }), true);
+  assert.equal(isRevenueOrder({ ...order(), splitBillType: 'equal', isSplitBill: true }), true);
+});
+
+test('keeps reserved stock on the parent when a paid sub-bill is cancelled and returned', () => {
+  const parent = order({
+    id: 'parent', status: 'Selesai', isSplitBill: true, splitBillType: 'per_item',
+    items: [], subtotal: 0, total: 0,
+    appliedEffects: { inventory: false, payment: false, loyalty: false },
+  });
+  const child = order({
+    id: 'child', status: 'Selesai', isSplitBill: true, parentOrderId: 'parent',
+    orderNumber: '#0001-A', amountPaid: 10000, discountPercent: 10, discountNominal: 1000,
+    items: [{ cartItemId: 'item-a', unitPrice: 10000, totalPrice: 10000, quantity: 1, product: { costPrice: 3000 } }],
+    appliedEffects: { inventory: true, payment: true, loyalty: false, shiftId: 'shift-1' },
+  });
+  const result = cancelOrderAndReopenParent([child, parent], 'child', {
+    enableTax: true, taxRate: 10, enableService: true, serviceRate: 5,
+  });
+
+  assert.equal(result.restoreInventory, false);
+  assert.equal(result.orders[0].status, 'Dibatalkan');
+  assert.deepEqual(result.orders[0].appliedEffects, { inventory: false, payment: false, loyalty: false });
+  assert.equal(result.orders[1].status, 'Diproses');
+  assert.equal(result.orders[1].items[0].cartItemId, 'item-a');
+  assert.equal(result.orders[1].subtotal, 10000);
+  assert.equal(result.orders[1].discountNominal, 1000);
+  assert.equal(result.orders[1].taxAmount, 900);
+  assert.equal(result.orders[1].serviceCharge, 450);
+  assert.equal(result.orders[1].total, 10350);
+  assert.equal(result.orders[1].appliedEffects.inventory, true);
+  assert.equal(parent.items.length, 0);
+});
+
+test('does not restore inventory for an unreserved draft when it is cancelled', () => {
+  const draft = order({ id: 'draft', status: 'Draft', appliedEffects: undefined });
+  const result = cancelOrderAndReopenParent([draft], 'draft', {
+    enableTax: false, taxRate: 11, enableService: false, serviceRate: 5,
+  });
+  assert.equal(result.restoreInventory, false);
+  assert.equal(result.orders[0].status, 'Dibatalkan');
+  const heldOrder = order({ id: 'held', status: 'Diproses', appliedEffects: { inventory: true, payment: false, loyalty: false } });
+  assert.equal(cancelOrderAndReopenParent([heldOrder], 'held', {
+    enableTax: false, taxRate: 11, enableService: false, serviceRate: 5,
+  }).restoreInventory, true);
 });
 

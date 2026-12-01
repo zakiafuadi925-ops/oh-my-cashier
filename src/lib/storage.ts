@@ -89,6 +89,8 @@ const SplitPaymentPersonSchema = z.object({
   isPaid: z.boolean(),
   paidAt: z.string().optional(),
   cashierName: z.string().optional(),
+  recordedShiftId: z.string().optional(),
+  shiftRecorded: z.boolean().optional(),
 });
 
 export const OrderSchema = z.object({

@@ -132,6 +132,8 @@ test('preserves split payment data through backup validation', () => {
       amount: 10000,
       paymentMethod: 'Tunai',
       isPaid: true,
+      recordedShiftId: 'shift-1',
+      shiftRecorded: true,
     }],
     appliedEffects: { inventory: true, payment: true, loyalty: false, shiftId: 'shift-1' },
   }];
@@ -139,6 +141,7 @@ test('preserves split payment data through backup validation', () => {
   const result = validateBackupJson(JSON.stringify(backup));
   assert.equal(result.valid, true);
   assert.equal(result.data?.data.orders[0].splitPayments?.[0].amount, 10000);
+  assert.equal(result.data?.data.orders[0].splitPayments?.[0].recordedShiftId, 'shift-1');
   assert.deepEqual(result.data?.data.orders[0].appliedEffects, {
     inventory: true, payment: true, loyalty: false, shiftId: 'shift-1',
   });
