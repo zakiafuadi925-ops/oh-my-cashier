@@ -57,6 +57,7 @@ Panduan proyek:
 - [DEVELOPMENT.md](DEVELOPMENT.md): kontrak storage, panduan perubahan fitur dan prioritas teknis.
 - [CONTRIBUTING.md](CONTRIBUTING.md): alur kontribusi dan verifikasi.
 - [DEPLOYMENT.md](DEPLOYMENT.md): build web dan Android serta checklist rilis.
+- [BACKEND_API.md](BACKEND_API.md): kondisi API MongoDB, rancangan autentikasi user, dan tahapan REST/sinkronisasi.
 - [CHANGELOG.md](CHANGELOG.md): catatan perubahan.
 - [AGENT.md](AGENT.md): instruksi untuk agen pengembangan.
 

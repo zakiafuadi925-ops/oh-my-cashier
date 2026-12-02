@@ -82,13 +82,24 @@ Fondasi aktual:
 
 - [x] Sediakan API backend awal untuk menyimpan dan mengambil backup outlet di MongoDB dengan revision check.
 - [x] Tambahkan transfer backup manual dari UI, preview restore server, input token sementara, dan konfirmasi saat overwrite.
-- [ ] Sinkronkan transaksi otomatis dari storage lokal ke server setelah rancangan auth pengguna dan konflik data disetujui.
-- [ ] Definisikan kebutuhan bisnis: akun, jumlah outlet/perangkat, siapa yang boleh mengakses data, dan data apa yang perlu dibagi.
-- [ ] Pilih arsitektur backend dan autentikasi; dokumentasikan model ancaman dan privasi.
-- [ ] Rancang ID global, audit log, konflik edit, idempotency transaksi dan perilaku offline/online.
-- [ ] Bangun API dan sinkronisasi bertahap dengan observabilitas serta prosedur pemulihan.
-- [ ] Migrasikan data lokal tanpa kehilangan kemampuan ekspor/restore.
-- [ ] Uji konflik transaksi dari beberapa perangkat dan kegagalan jaringan.
+
+Kondisi API saat ini: hanya transfer snapshot backup manual melalui MongoDB. Akses remote memakai satu `API_TOKEN` bersama, tidak ada identitas user atau izin outlet, dan belum ada REST resource transaksi. Rancangan target autentikasi dan endpoint dicatat di [BACKEND_API.md](BACKEND_API.md).
+
+#### 4.1 Identitas dan akses outlet
+
+- [ ] Tentukan kebutuhan bisnis: akun, jumlah outlet/perangkat, siapa yang boleh mengakses data, dan data apa yang dibagi.
+- [ ] Terapkan akun user berbasis undangan, login/logout/refresh, sesi yang dapat dicabut, dan reset kredensial.
+- [ ] Tambahkan membership user-outlet dan otorisasi per request dengan peran owner, manager, cashier, dan viewer.
+- [ ] Hentikan penggunaan `API_TOKEN` bersama untuk endpoint remote setelah client bermigrasi ke sesi user.
+- [ ] Terapkan HTTPS, rate limit login, audit log keamanan, secret management, dan kebijakan retensi data.
+
+#### 4.2 REST data dan sinkronisasi offline-first
+
+- [ ] Tetapkan resource REST dan schema MongoDB untuk produk, pelanggan, bahan, order, shift, dan pengaturan outlet.
+- [ ] Rancang ID global, revision, audit log, idempotency order/pembayaran, serta perilaku retry dan konflik.
+- [ ] Tambahkan outbox lokal dan sinkronkan transaksi setelah server mengakui perubahan; pertahankan operasi kasir offline.
+- [ ] Migrasikan backup lokal sebagai snapshot awal dengan preview, validasi, audit, dan recovery.
+- [ ] Uji konflik lintas perangkat, revoke sesi, isolasi outlet, restore, dan kegagalan jaringan dengan data non-produksi.
 
 **Selesai bila:** transaksi tidak hilang/terduplikasi saat reconnect dan model akses data telah ditinjau sebelum dipakai dengan data produksi.
 

@@ -30,9 +30,11 @@ Endpoint yang tersedia:
 
 Setiap save harus menyertakan revision yang didapat dari GET. Server menaikkan revision saat berhasil dan mengembalikan `409` jika ada perubahan bersamaan. `storeId` hanya menerima huruf, angka, `_` dan `-`.
 
-Untuk mengakses dari jaringan selain localhost, set `API_HOST=0.0.0.0`, `API_TOKEN` acak minimal 32 karakter, dan `API_CORS_ORIGINS` ke origin aplikasi yang tepat (pisahkan dengan koma). Request API wajib mengirim `Authorization: Bearer <API_TOKEN>`. UI meminta token ketika Settings dibuka dan hanya menyimpannya di memori halaman. Letakkan server di balik reverse proxy HTTPS, batasi akses jaringan dan hak user MongoDB ke database yang diperlukan. Backup dapat berisi PIN supervisor dan data pelanggan, jadi batasi pembaca database dan log. Jangan menaruh URI/token MongoDB di variabel `VITE_*` atau source frontend.
+Untuk akses jaringan selain localhost, mekanisme yang ada meminta `API_HOST=0.0.0.0`, `API_TOKEN` acak minimal 32 karakter, dan `API_CORS_ORIGINS` berisi origin aplikasi yang tepat. Request mengirim `Authorization: Bearer <API_TOKEN>`; UI hanya menyimpan token di memori halaman. Token ini adalah kredensial bersama, bukan akun user: token tidak memberi identitas, membership outlet, role, atau pencabutan per pengguna. Perlakukan sebagai mekanisme sementara untuk jaringan yang dikendalikan; jangan buka endpoint ini sebagai layanan multi-user publik. Rancangan autentikasi user dan migrasi API ada di [BACKEND_API.md](BACKEND_API.md).
 
-UI dapat memeriksa koneksi/revision, memuat backup server melalui preview restore, dan mengunggah backup perangkat dengan konfirmasi overwrite. Ini sinkronisasi manual backup; data transaksi aktif tetap memakai `localStorage`. Sinkronisasi otomatis dan autentikasi pengguna/perangkat masih memerlukan desain konflik yang lebih lengkap.
+Jika API dipakai pada jaringan, tempatkan di balik reverse proxy HTTPS dan batasi akses jaringan serta hak user MongoDB ke database yang diperlukan. Backup dapat berisi PIN supervisor dan data pelanggan, jadi batasi pembaca database dan log. Jangan menaruh URI/token MongoDB di variabel `VITE_*` atau source frontend.
+
+UI dapat memeriksa koneksi/revision, memuat backup server melalui preview restore, dan mengunggah backup perangkat dengan konfirmasi overwrite. Ini sinkronisasi manual backup; data transaksi aktif tetap memakai `localStorage`. Autentikasi user dan sinkronisasi otomatis belum diimplementasikan; lihat [BACKEND_API.md](BACKEND_API.md) untuk rancangan dan tahapan migrasinya.
 
 ## Build web
 
