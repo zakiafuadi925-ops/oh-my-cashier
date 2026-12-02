@@ -65,7 +65,7 @@ Detail invarian dan edge case ada di [DEVELOPMENT.md](DEVELOPMENT.md).
 
 - **Web:** Vite menghasilkan aset statis di `dist/`.
 - **Android:** `capacitor.config.ts` menetapkan app ID `com.ohmycashier.pos`, nama aplikasi, `webDir` dan pengaturan splash screen. Folder platform Android dapat dibuat/disinkronkan melalui Capacitor dan toolchain Android.
-- **Backend opsional:** `server/index.ts` menjalankan Express API yang membaca `MONGODB_URI` dari environment server. API menyediakan katalog produk dan backup per outlet dengan revision check. Settings menyediakan sinkronisasi katalog manual dan transfer backup; POS tetap beroperasi dari `localStorage`.
+- **Backend opsional:** `server/index.ts` menjalankan Express API yang membaca `MONGODB_URI` dari environment server. API menyediakan katalog produk, order idempotent, dan backup per outlet. Settings menyediakan sinkronisasi katalog manual dan transfer backup; POS tetap beroperasi dari `localStorage` dan belum mengirim order ke API.
 - **Perangkat:** penyimpanan tetap lokal. Fitur cetak, barcode/kamera, clipboard dan share bergantung pada browser/runtime serta perlu diverifikasi pada targetnya.
 
 ## Batasan desain saat ini

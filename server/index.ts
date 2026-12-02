@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { MongoClient, type Collection } from 'mongodb';
+import { MongoClient, type Collection, type Filter } from 'mongodb';
 import dotenv from 'dotenv';
 import { validateBackupJson } from '../src/utils/mobileStorage';
 import { ProductSchema } from '../src/lib/storage.ts';
-import type { Product } from '../src/types';
+import { OrderSchema } from '../src/lib/storage.ts';
+import type { Order, Product } from '../src/types';
 
 dotenv.config();
 
@@ -36,6 +37,14 @@ interface StoredProductCatalog {
   revision: number;
   updatedAt: string;
   products: Product[];
+}
+
+interface StoredOrder {
+  storeId: string;
+  idempotencyKey: string;
+  requestHash: string;
+  createdAt: string;
+  order: Order;
 }
 
 type UserRole = 'owner' | 'manager' | 'cashier' | 'viewer';
@@ -86,6 +95,7 @@ const client = new MongoClient(mongoUri, {
 });
 let backups: Collection<StoredBackup>;
 let productCatalogs: Collection<StoredProductCatalog>;
+let storeOrders: Collection<StoredOrder>;
 let users: Collection<StoredUser>;
 let memberships: Collection<StoreMembership>;
 let sessions: Collection<StoredSession>;
@@ -130,6 +140,28 @@ async function verifyPassword(password: string, encoded: string): Promise<boolea
 
 function tokenDigest(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, entry]) => `${JSON.stringify(key)}:${stableStringify(entry)}`);
+    return `{${entries.join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
+
+function parseOrderCursor(value: string): { createdAt: string; orderId: string } | null {
+  try {
+    const decoded = JSON.parse(Buffer.from(value, 'base64url').toString('utf8')) as Record<string, unknown>;
+    if (typeof decoded.createdAt !== 'string' || !Number.isFinite(Date.parse(decoded.createdAt))) return null;
+    if (typeof decoded.orderId !== 'string' || decoded.orderId.length < 1 || decoded.orderId.length > 128) return null;
+    return { createdAt: decoded.createdAt, orderId: decoded.orderId };
+  } catch {
+    return null;
+  }
 }
 
 function consumeLoginAttempt(key: string, maxAttempts: number): { allowed: boolean; retryAfterSeconds: number } {
@@ -458,6 +490,114 @@ app.put('/api/v1/stores/:storeId/products', authenticate, authorizeStore(['owner
   }
 });
 
+app.get('/api/v1/stores/:storeId/orders', authenticate, authorizeStore(['owner', 'manager', 'cashier', 'viewer']), async (req, res) => {
+  const { storeId } = req.params;
+  const requestedLimit = req.query.limit === undefined ? 50 : Number(req.query.limit);
+  if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
+    res.status(400).json({ error: 'limit harus berupa integer antara 1 dan 100.' });
+    return;
+  }
+
+  const filter: Filter<StoredOrder> = { storeId };
+  if (typeof req.query.before === 'string') {
+    const cursor = parseOrderCursor(req.query.before);
+    if (!cursor) {
+      res.status(400).json({ error: 'Cursor order tidak valid.' });
+      return;
+    }
+    filter.$or = [
+      { 'order.createdAt': { $lt: cursor.createdAt } },
+      { 'order.createdAt': cursor.createdAt, 'order.id': { $lt: cursor.orderId } },
+    ];
+  } else if (req.query.before !== undefined) {
+    res.status(400).json({ error: 'Cursor order tidak valid.' });
+    return;
+  }
+
+  try {
+    const rows = await storeOrders.find(filter)
+      .sort({ 'order.createdAt': -1, 'order.id': -1 })
+      .limit(requestedLimit + 1)
+      .toArray();
+    const hasMore = rows.length > requestedLimit;
+    const page = rows.slice(0, requestedLimit);
+    const lastOrder = page[page.length - 1]?.order;
+    const nextCursor = hasMore && lastOrder
+      ? Buffer.from(JSON.stringify({ createdAt: lastOrder.createdAt, orderId: lastOrder.id })).toString('base64url')
+      : null;
+    res.json({ storeId, orders: page.map((row) => row.order), nextCursor });
+  } catch {
+    res.status(503).json({ error: 'Tidak dapat membaca order dari database.' });
+  }
+});
+
+app.post('/api/v1/stores/:storeId/orders', authenticate, authorizeStore(['owner', 'manager', 'cashier']), async (req, res) => {
+  const { storeId } = req.params;
+  const idempotencyKey = req.header('idempotency-key')?.trim() || '';
+  if (!/^[a-zA-Z0-9._:-]{8,128}$/.test(idempotencyKey)) {
+    res.status(400).json({ error: 'Header Idempotency-Key wajib berisi 8–128 karakter aman.' });
+    return;
+  }
+
+  const parsed = OrderSchema.safeParse(req.body?.order);
+  if (!parsed.success) {
+    res.status(422).json({ error: 'Order tidak sesuai schema aplikasi.' });
+    return;
+  }
+  if (!parsed.data.id || parsed.data.id.length > 128 || !parsed.data.orderNumber || parsed.data.orderNumber.length > 128 || parsed.data.items.length > 1000) {
+    res.status(422).json({ error: 'Order memerlukan ID, nomor order, dan maksimal 1.000 item.' });
+    return;
+  }
+  const createdAtTime = Date.parse(parsed.data.createdAt);
+  if (!Number.isFinite(createdAtTime)) {
+    res.status(422).json({ error: 'createdAt order harus berupa tanggal yang valid.' });
+    return;
+  }
+
+  const order: Order = { ...parsed.data, createdAt: new Date(createdAtTime).toISOString() };
+  const requestHash = tokenDigest(stableStringify(order));
+  try {
+    const existing = await storeOrders.findOne({ storeId, idempotencyKey });
+    if (existing) {
+      if (existing.requestHash !== requestHash) {
+        res.status(409).json({ error: 'Idempotency-Key ini sudah dipakai untuk payload order yang berbeda.' });
+        return;
+      }
+      res.status(200).json({ order: existing.order, replayed: true });
+      return;
+    }
+
+    const record: StoredOrder = {
+      storeId,
+      idempotencyKey,
+      requestHash,
+      createdAt: new Date().toISOString(),
+      order,
+    };
+    await storeOrders.insertOne(record);
+    res.status(201).json({ order, replayed: false });
+  } catch (error) {
+    if ((error as { code?: number })?.code === 11000) {
+      try {
+        const existing = await storeOrders.findOne({ storeId, idempotencyKey });
+        if (existing) {
+          if (existing.requestHash !== requestHash) {
+            res.status(409).json({ error: 'Idempotency-Key ini sudah dipakai untuk payload order yang berbeda.' });
+            return;
+          }
+          res.status(200).json({ order: existing.order, replayed: true });
+          return;
+        }
+        res.status(409).json({ error: 'ID order sudah tercatat di outlet ini.' });
+      } catch {
+        res.status(503).json({ error: 'Tidak dapat memeriksa hasil penyimpanan order.' });
+      }
+      return;
+    }
+    res.status(503).json({ error: 'Tidak dapat menyimpan order ke database.' });
+  }
+});
+
 app.put('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
   const { storeId } = req.params;
 
@@ -521,11 +661,15 @@ async function start() {
   await client.db(mongoDatabase).command({ ping: 1 });
   backups = client.db(mongoDatabase).collection<StoredBackup>('omc_store_backups');
   productCatalogs = client.db(mongoDatabase).collection<StoredProductCatalog>('omc_store_products');
+  storeOrders = client.db(mongoDatabase).collection<StoredOrder>('omc_store_orders');
   users = client.db(mongoDatabase).collection<StoredUser>('omc_users');
   memberships = client.db(mongoDatabase).collection<StoreMembership>('omc_store_memberships');
   sessions = client.db(mongoDatabase).collection<StoredSession>('omc_auth_sessions');
   await backups.createIndex({ storeId: 1 }, { unique: true });
   await productCatalogs.createIndex({ storeId: 1 }, { unique: true });
+  await storeOrders.createIndex({ storeId: 1, idempotencyKey: 1 }, { unique: true });
+  await storeOrders.createIndex({ storeId: 1, 'order.id': 1 }, { unique: true });
+  await storeOrders.createIndex({ storeId: 1, 'order.createdAt': -1, 'order.id': -1 });
   await users.createIndex({ emailLower: 1 }, { unique: true });
   await memberships.createIndex({ userId: 1, storeId: 1 }, { unique: true });
   await sessions.createIndex({ tokenHash: 1 }, { unique: true });

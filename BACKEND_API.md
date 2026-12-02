@@ -5,8 +5,8 @@ Dokumen ini membedakan kemampuan backend yang sudah tersedia dari rancangan untu
 ## Kondisi saat ini
 
 - `server/index.ts` terhubung ke MongoDB dan menyimpan satu dokumen backup per `storeId` di `omc_store_backups`.
-- API menyediakan `GET`/`PUT /api/v1/stores/:storeId/products` dan `GET`/`PUT /api/v1/stores/:storeId/backup`, keduanya dengan pemeriksaan revision untuk mencegah overwrite bersamaan.
-- Backup tetap ditransfer manual dari Settings. POS tetap beroperasi dari `localStorage`; Settings kini dapat memuat katalog server secara manual atau mengirim katalog lokal. Belum ada resource order, stok bahan, pelanggan, atau shift.
+- API menyediakan `GET`/`PUT /api/v1/stores/:storeId/products`, `GET`/`POST /api/v1/stores/:storeId/orders`, dan `GET`/`PUT /api/v1/stores/:storeId/backup`.
+- Order REST memakai idempotency key dan menyimpan transaksi di MongoDB. POS belum mengirim order otomatis; operasi kasir tetap beroperasi dari `localStorage`. Backup dan katalog tetap transfer manual melalui Settings.
 - Login user sekarang tersedia untuk akun owner pertama yang dibuat melalui `BOOTSTRAP_OWNER_*` pada startup awal.
 - Login menerbitkan bearer session acak 12 jam; hanya SHA-256 token digest yang disimpan di MongoDB. Logout mencabut sesi. Client menyimpan token di memori saja; reload aplikasi memerlukan login ulang.
 - Saat halaman Settings dibuka kembali selama aplikasi masih hidup, client memvalidasi sesi lewat `GET /api/v1/auth/me` dan memperbarui daftar outlet/role dari server. Sesi yang telah kedaluwarsa atau dicabut dibersihkan dari memori client.
@@ -34,6 +34,7 @@ Gunakan akun individual berbasis email dan kata sandi. Untuk bootstrap pertama, 
 | `omc_store_memberships` | `userId`, `storeId`, role dan status | Unique `{ userId: 1, storeId: 1 }` |
 | `omc_auth_sessions` | `userId`, `tokenHash`, masa berlaku, waktu pencabutan | Unique token hash; indeks TTL untuk cleanup |
 | `omc_store_products` | Katalog produk dan revision per outlet | Unique `{ storeId: 1 }` |
+| `omc_store_orders` | Order outlet dengan fingerprint payload dan idempotency key | Unique `{ storeId: 1, idempotencyKey: 1 }`; unique order ID per outlet; index tanggal/ID untuk pagination |
 | `omc_store_backups` | Snapshot backup manual dan revision per outlet | Unique `{ storeId: 1 }` |
 | `omc_store_invites` | Target user lanjutan: email, `storeId`, role, token hash, masa berlaku/pemakaian | Unique token hash; indeks TTL untuk cleanup |
 
@@ -60,7 +61,7 @@ Semua resource outlet berada di bawah `/api/v1/stores/:storeId`. Semua endpoint 
 | Tersedia | `GET` | `/api/v1/auth/me` | Identitas user dan membership aktif |
 | Rencana | `POST` | `/api/v1/stores/:storeId/invites` | Undang user; hanya owner/manager sesuai izin |
 | Tersedia | `GET`, `PUT` | `/api/v1/stores/:storeId/products` | Baca atau ganti katalog outlet dengan revision |
-| Rencana | `GET`, `POST` | `/api/v1/stores/:storeId/orders` | Baca/buat order dengan idempotency key |
+| Tersedia | `GET`, `POST` | `/api/v1/stores/:storeId/orders` | Baca order berhalaman atau buat order idempotent |
 | Rencana | `GET`, `PUT` | `/api/v1/stores/:storeId/inventory` | Baca/perbarui stok dengan versi dokumen |
 | Rencana | `GET`, `POST` | `/api/v1/stores/:storeId/shifts` | Baca/buka/tutup shift sesuai izin |
 | Tersedia | `GET`, `PUT` | `/api/v1/stores/:storeId/backup` | Transfer backup manual, hanya owner/manager |
@@ -73,10 +74,17 @@ Endpoint yang tersedia diimplementasikan di `server/index.ts`. Untuk endpoint ba
 - `PUT /api/v1/stores/:storeId/products` menerima `{ expectedRevision, products }` dan mengganti seluruh katalog secara atomik. Kirim revision dari GET; konflik mengembalikan `409`. Tiap produk harus mengikuti `ProductSchema` dan memiliki `id` unik di katalog.
 - Settings dapat memuat katalog untuk ditinjau, menerapkannya ke perangkat dengan konfirmasi, atau mengirim seluruh katalog lokal setelah revision dibaca. Pengiriman katalog yang sudah ada di server memerlukan konfirmasi overwrite. Sinkronisasi tidak berjalan otomatis; POS memakai data lokal sampai pengguna menerapkan katalog server.
 
+### Kontrak order
+
+- `GET /api/v1/stores/:storeId/orders?limit=50&before=<cursor>` mengembalikan maksimal 100 order per halaman, terbaru lebih dulu. `nextCursor` bernilai null jika tidak ada halaman berikutnya. Semua role outlet aktif dapat membaca.
+- `POST /api/v1/stores/:storeId/orders` hanya dapat dipanggil owner, manager, atau cashier; wajib menyertakan header `Idempotency-Key` sepanjang 8–128 karakter aman dan body `{ order }` yang lolos `OrderSchema`.
+- Key yang sama dan fingerprint order sama mengembalikan order tersimpan (`200`, `replayed: true`). Key yang sama dengan payload berbeda atau ID order yang sudah dipakai mengembalikan `409`. Order baru mengembalikan `201`. Tanggal order disimpan dalam format ISO UTC.
+- Endpoint baru menyimpan order; belum mengubah stok, shift, pelanggan, pembayaran, atau state UI lokal. POS tidak boleh menganggap order remote tersinkron sebelum integrasi outbox/domain-effects selesai.
+
 ## Tahapan migrasi
 
 1. **Identitas dan akses:** bootstrap owner, login/logout, session revocation, membership, dan pemeriksaan role backup tersedia. Lanjutkan dengan undangan, reset password, pengelolaan sesi, rate limiting terdistribusi, audit keamanan, serta uji akses lintas outlet.
-2. **REST per domain:** tetapkan schema, ID global, validasi, izin dan revision untuk produk, pelanggan, bahan, order, shift, serta pengaturan. Order harus memakai idempotency key agar retry jaringan tidak menggandakan transaksi.
+2. **REST per domain:** katalog produk dan pembuatan/pembacaan order tersedia dengan schema dan pemeriksaan akses; lanjutkan pelanggan, bahan, shift, pengaturan, serta aturan domain/revision yang sesuai.
 3. **Offline-first sync:** tulis perubahan lokal ke outbox, kirim saat jaringan tersedia, rekonsiliasi server revision dan konflik, lalu tandai item tersinkron hanya setelah acknowledgement. Cache lokal tetap bisa dipakai saat offline.
 4. **Migrasi backup:** impor backup lama sebagai snapshot awal dengan preview, validasi, audit log dan rollback. Pertahankan ekspor/restore JSON.
 5. **Pilot:** uji multi-user dan multi-perangkat, revoke sesi, konflik pembayaran/order, retry, kehilangan jaringan, restore, dan pemisahan data antar outlet sebelum data produksi.
