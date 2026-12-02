@@ -12,7 +12,7 @@ Dokumen ini membedakan kemampuan backend yang sudah tersedia dari rancangan untu
 - Saat halaman Settings dibuka kembali selama aplikasi masih hidup, client memvalidasi sesi lewat `GET /api/v1/auth/me` dan memperbarui daftar outlet/role dari server. Sesi yang telah kedaluwarsa atau dicabut dibersihkan dari memori client.
 - Backup GET/PUT memeriksa membership outlet di server. Hanya role `owner` dan `manager` yang boleh membaca atau menulis snapshot karena snapshot berisi seluruh data outlet.
 - Produk GET menerima semua role outlet aktif. Produk PUT hanya menerima owner/manager, memvalidasi setiap item dengan schema produk aplikasi, menolak ID duplikat, dan membatasi satu katalog ke 10.000 produk. Settings hanya menerapkan katalog ke state/localStorage setelah konfirmasi dan membuat snapshot lokal sebelumnya.
-- User invite, perubahan/reset password, refresh token, API domain transaksi, dan sinkronisasi otomatis belum tersedia. API remote tetap harus ditempatkan di balik HTTPS.
+- User invite, perubahan/reset password, refresh token, API stok/pelanggan/shift, sinkronisasi otomatis, dan integrasi order ke POS belum tersedia. API remote tetap harus ditempatkan di balik HTTPS.
 
 ## Rancangan autentikasi yang disarankan
 
