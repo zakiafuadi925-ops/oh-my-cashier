@@ -128,28 +128,27 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
   return (
     <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-slate-900 rounded-3xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[92vh] border border-slate-800 text-slate-100">
-        {/* Header - Oh My Zsh Terminal aesthetic */}
+        {/* Header */}
         <div className="p-4 sm:p-5 bg-slate-950 text-slate-100 flex items-center justify-between border-b border-slate-800">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center shadow-inner text-orange-400">
               <Key className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-emerald-400 font-mono text-xs font-black">➜</span>
-                <h3 className="font-bold text-sm sm:text-base text-slate-100 font-mono tracking-tight">lisensi@omc-pos</h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-bold text-sm sm:text-base text-slate-100 tracking-tight">Lisensi & Aktivasi</h3>
                 <span
-                  className={`text-[10px] px-2 py-0.5 rounded font-mono font-bold tracking-wider ${
+                  className={`text-[10px] px-2 py-0.5 rounded font-bold ${
                     licenseInfo.isActivated
                       ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-                      : 'bg-rose-950 text-rose-300 border border-rose-800'
+                      : 'bg-amber-950 text-amber-300 border border-amber-800'
                   }`}
                 >
-                  git:({licenseInfo.isActivated ? `pro-${licenseInfo.tier.toLowerCase()} ✔` : 'trial ✗'})
+                  {licenseInfo.isActivated ? `Lisensi ${licenseInfo.tier} Aktif` : 'Mode Uji Coba'}
                 </span>
               </div>
-              <p className="text-xs text-slate-400 font-mono mt-0.5">
-                ~/.oh-my-cashier/license-verification
+              <p className="text-xs text-slate-400 mt-0.5">
+                Kelola status lisensi dan aktivasi perangkat.
               </p>
             </div>
           </div>
@@ -191,7 +190,7 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
             }`}
           >
             <Lock className="w-3.5 h-3.5 text-slate-400" />
-            <span>Generator Kunci (Owner)</span>
+            <span>Buat Kunci Lisensi</span>
           </button>
         </div>
 
@@ -216,14 +215,14 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
                     )}
                     <div>
                       <h4 className="font-bold text-sm font-mono text-slate-100 flex items-center gap-2">
-                        <span>{licenseInfo.isActivated ? `PRO LICENSE (${licenseInfo.tier})` : 'TRIAL MODE'}</span>
+                        <span>{licenseInfo.isActivated ? `Lisensi ${licenseInfo.tier}` : 'Masa Uji Coba'}</span>
                       </h4>
                       <p className="text-xs text-slate-400 mt-0.5 font-mono">
                         {licenseInfo.isActivated
                           ? licenseInfo.expiresAt
-                            ? `expires: ${licenseInfo.expiresAt}`
-                            : 'status: lifetime-permanent (unlimited)'
-                          : 'status: limited-trial (aktivasi diperlukan untuk transaksi tanpa batas)'}
+                            ? `Berlaku sampai ${licenseInfo.expiresAt}`
+                            : 'Lisensi berlaku tanpa batas waktu.'
+                          : 'Aktifkan lisensi untuk melanjutkan penggunaan tanpa batas uji coba.'}
                       </p>
                     </div>
                   </div>
@@ -242,13 +241,12 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
                 )}
               </div>
 
-              {/* Hardware Device Fingerprint Card */}
+              {/* Device ID */}
               <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800">
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-bold text-slate-300 flex items-center gap-1.5 font-mono">
-                    <span className="text-emerald-400">➜</span>
                     <Smartphone className="w-3.5 h-3.5 text-slate-400" />
-                    <span>ID Perangkat (Hardware Fingerprint):</span>
+                    <span>ID Perangkat:</span>
                   </label>
                   <button
                     type="button"
@@ -272,7 +270,7 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
                   {licenseInfo.deviceId}
                 </div>
                 <p className="text-[11px] text-slate-400 mt-2 font-mono">
-                  Berikan ID di atas ke administrator untuk di-generate menjadi kunci aktivasi resmi.
+                  Berikan ID ini kepada admin outlet untuk dibuatkan kunci aktivasi.
                 </p>
               </div>
 
@@ -312,21 +310,20 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
                   type="submit"
                   className="w-full py-3 bg-orange-500 hover:bg-orange-600 active:scale-98 text-white rounded-xl font-bold text-sm shadow-md shadow-orange-950/20 flex items-center justify-center gap-2 transition-all cursor-pointer font-mono"
                 >
-                  <span className="text-emerald-300 font-bold">➜</span>
                   <ShieldCheck className="w-4 h-4" />
                   <span>Validasi & Aktifkan Lisensi</span>
                 </button>
               </form>
             </>
           ) : (
-            /* Keygen Section (Admin / Developer tool) */
+            /* License key creation */
             <div className="space-y-4 animate-in fade-in">
               <div className="p-3 bg-slate-950 border border-slate-800 rounded-2xl text-xs text-slate-300 flex items-start gap-2.5">
                 <Sparkles className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold text-slate-100 font-mono">➜ Generator Kunci Lisensi (Supervisor)</p>
+                  <p className="font-bold text-slate-100">Buat Kunci Lisensi</p>
                   <p className="text-[11px] text-slate-400 mt-0.5">
-                    Membuat kunci aktivasi berotentikasi digital dengan algoritma kriptografi yang terikat erat ke Device ID target.
+                    Buat kunci aktivasi untuk ID perangkat yang dipilih.
                   </p>
                 </div>
               </div>
@@ -335,14 +332,14 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-xs font-bold text-slate-300">
-                      Target Device ID Kasir:
+                      ID Perangkat:
                     </label>
                     <button
                       type="button"
                       onClick={() => setTargetDeviceId(licenseInfo.deviceId)}
                       className="text-[10px] text-orange-400 font-semibold hover:text-orange-300 transition-colors cursor-pointer"
                     >
-                      Pakai Device ID Ini
+                      Gunakan ID Perangkat Ini
                     </button>
                   </div>
                   <input
@@ -392,16 +389,15 @@ export const ActivationModal: React.FC<ActivationModalProps> = ({
                   onClick={handleGenerateKey}
                   className="w-full py-2.5 bg-orange-500 hover:bg-orange-600 text-white rounded-xl font-bold text-xs shadow flex items-center justify-center gap-1.5 cursor-pointer font-mono transition-colors"
                 >
-                  <span className="text-emerald-300">➜</span>
                   <Key className="w-3.5 h-3.5 text-amber-300" />
-                  <span>Generate Kunci Lisensi</span>
+                  <span>Buat Kunci Lisensi</span>
                 </button>
               </div>
 
               {generatedKeyResult && (
                 <div className="p-4 bg-slate-950 border border-slate-800 rounded-2xl space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold text-slate-300">
-                    <span className="font-mono text-emerald-400">➜ Kunci Aktivasi Resmi Dibuat:</span>
+                    <span className="font-mono text-emerald-400">Kunci Aktivasi Siap:</span>
                     <span className="text-[10px] bg-orange-500/20 text-orange-300 border border-orange-500/30 px-2 py-0.5 rounded font-mono font-bold">
                       {genTier}
                     </span>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { StoreSettings, Shift, LicenseInfo, AppTheme } from '../types';
-import { Clock, Store, UserCheck, Wifi, Menu, Key, ShieldCheck, Palette, Zap } from 'lucide-react';
+import { Clock, UserCheck, Menu, Key, ShieldCheck, Palette, Zap } from 'lucide-react';
 
 interface HeaderProps {
   settings: StoreSettings;
@@ -45,13 +45,6 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
         )}
 
-        {/* Mac/Linux terminal window buttons indicator */}
-        <div className="hidden lg:flex items-center gap-1.5 mr-1 text-slate-600 select-none">
-          <span className="w-2.5 h-2.5 rounded-full bg-rose-500/90 inline-block shadow-xs" />
-          <span className="w-2.5 h-2.5 rounded-full bg-amber-500/90 inline-block shadow-xs" />
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/90 inline-block shadow-xs" />
-        </div>
-
         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
           <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-slate-900 border border-slate-700/60 overflow-hidden shadow-xs shrink-0 flex items-center justify-center ring-1 ring-orange-500/40">
             <img
@@ -65,49 +58,35 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1 sm:gap-2 min-w-0">
-              {/* Oh My Zsh prompt arrow ➜ and directory ~ */}
-              <div className="flex items-center font-mono font-bold text-xs sm:text-sm select-none">
-                <span className="text-emerald-400 mr-1 font-black">➜</span>
-                <span className="text-cyan-400 mr-1.5 font-semibold hidden xs:inline">~</span>
-              </div>
               <span className="font-bold text-slate-50 tracking-tight text-xs sm:text-sm md:text-base truncate min-w-0 flex-1 max-w-[120px] xs:max-w-[170px] sm:max-w-none">
                 {settings.storeName}
               </span>
 
-              {/* Oh My Zsh Git branch style license indicator */}
               {licenseInfo && (
                 <button
                   type="button"
                   onClick={onOpenLicenseModal}
-                  title={licenseInfo.isActivated ? `Lisensi ${licenseInfo.tier} Aktif` : 'Aplikasi dalam Mode Trial - Klik untuk Aktivasi'}
-                  className={`font-mono text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 flex items-center gap-1 border transition-all ${
+                  title={licenseInfo.isActivated ? `Lisensi ${licenseInfo.tier} aktif` : 'Klik untuk mengaktifkan lisensi'}
+                  className={`text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-md shrink-0 flex items-center gap-1 border transition-colors ${
                     licenseInfo.isActivated
                       ? 'bg-slate-900 text-cyan-400 border-cyan-800/80 hover:bg-slate-800'
-                      : 'bg-slate-900 text-orange-400 border-orange-800/80 hover:bg-slate-800 animate-pulse'
+                      : 'bg-slate-900 text-orange-300 border-orange-800/80 hover:bg-slate-800'
                   }`}
                 >
-                  <span className="text-slate-500">git:(</span>
-                  <span className={licenseInfo.isActivated ? 'text-emerald-400 font-bold' : 'text-orange-400 font-bold'}>
-                    {licenseInfo.isActivated ? licenseInfo.tier.toLowerCase() : 'trial'}
-                  </span>
-                  <span className={licenseInfo.isActivated ? 'text-emerald-400' : 'text-orange-500 font-bold'}>
-                    {licenseInfo.isActivated ? ' ✔' : ' ✗'}
-                  </span>
-                  <span className="text-slate-500">)</span>
+                  {licenseInfo.isActivated ? `Lisensi ${licenseInfo.tier}` : 'Uji coba'}
                 </button>
               )}
             </div>
-            <p className="text-[10px] sm:text-xs text-slate-400 font-mono flex items-center gap-1.5 min-w-0 w-full max-w-[140px] xs:max-w-[180px] sm:max-w-none">
-              <span className="text-slate-500 shrink-0">branch:</span>
+            <p className="text-[10px] sm:text-xs text-slate-400 flex items-center gap-1.5 min-w-0 w-full max-w-[140px] xs:max-w-[180px] sm:max-w-none">
+              <span className="text-slate-500 shrink-0">Outlet:</span>
               <span className="text-slate-300 font-medium truncate min-w-0">{settings.branchName}</span>
             </p>
           </div>
         </div>
       </div>
 
-      {/* Center - Live Clock (Oh My Zsh terminal prompt style) */}
-      <div className="hidden lg:flex items-center gap-2 text-xs font-mono font-medium text-slate-300 bg-slate-900/90 px-3.5 py-1.5 rounded-lg border border-slate-800 shadow-inner shrink-0">
-        <span className="text-orange-500 font-bold">zsh:</span>
+      {/* Jam */}
+      <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-slate-300 bg-slate-900/90 px-3.5 py-1.5 rounded-lg border border-slate-800 shadow-inner shrink-0">
         <Clock className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
         <span className="text-slate-400">
           {currentTime.toLocaleDateString('id-ID', {
@@ -116,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
             month: 'short',
           })}
         </span>
-        <span className="text-slate-700">|</span>
+        <span className="text-slate-700" aria-hidden="true">•</span>
         <span className="font-bold text-emerald-400 tracking-wider">
           {currentTime.toLocaleTimeString('id-ID', {
             hour: '2-digit',
@@ -126,7 +105,7 @@ export const Header: React.FC<HeaderProps> = ({
         </span>
       </div>
 
-      {/* Right - Shift info, Theme switcher & quick status */}
+      {/* Kontrol tema dan shift */}
       <div className="flex items-center gap-1 sm:gap-3 shrink-0">
         {/* Cyberpunk / Slate Theme Switcher Button (Desktop & Tablet; on Mobile it is in Sidebar) */}
         {onToggleTheme && (
@@ -135,8 +114,8 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={onToggleTheme}
             title={
               theme === 'cyberpunk'
-                ? 'Tema Cyberpunk Zack Aktif (Klik untuk beralih ke Slate)'
-                : 'Tema Slate Aktif (Klik untuk beralih ke Cyberpunk Zack)'
+                ? 'Beralih ke tema Slate'
+                : 'Beralih ke tema Cyberpunk'
             }
             className={`hidden sm:flex items-center gap-1.5 text-xs font-mono px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border transition-all min-h-[36px] sm:min-h-[40px] shrink-0 shadow-sm active:scale-95 ${
               theme === 'cyberpunk'
@@ -158,16 +137,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="font-semibold text-[11px] sm:text-xs text-slate-200">
                   Slate
                 </span>
-                <span className="text-[10px] text-slate-500 hidden sm:inline">[theme]</span>
               </>
             )}
           </button>
         )}
-
-        <div className="hidden sm:flex items-center gap-1.5 text-xs font-mono text-emerald-400 bg-slate-900/90 px-2.5 py-1 rounded-md border border-slate-800">
-          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block" />
-          <span className="font-semibold text-[11px]">connected</span>
-        </div>
 
         <button
           type="button"
@@ -175,12 +148,13 @@ export const Header: React.FC<HeaderProps> = ({
           className="flex items-center gap-1 sm:gap-1.5 text-xs font-mono bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-slate-700/80 transition-all min-h-[40px] sm:min-h-[40px] shrink-0 shadow-sm active:scale-95"
           title="Klik untuk melihat detail shift kasir"
         >
-          <span className="text-orange-400 font-bold">➜</span>
           <UserCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
           <span className="font-bold text-[11px] sm:text-xs truncate max-w-[52px] sm:max-w-[120px] text-slate-100">
             {activeShift.cashierName.split(' ')[0]}
           </span>
-          <span className="text-[10px] text-slate-500 hidden sm:inline">[open]</span>
+          {activeShift.status === 'Open' && (
+            <span className="text-[10px] text-emerald-400 hidden sm:inline">Shift aktif</span>
+          )}
         </button>
       </div>
     </header>
