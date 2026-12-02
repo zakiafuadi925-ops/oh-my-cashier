@@ -61,6 +61,7 @@ import {
 } from '../../utils/mobileStorage';
 import { LocalSnapshot } from '../../types';
 import { getApiSession, setApiSession as storeApiSession, type ApiSession } from '../../utils/apiSession';
+import { ProductSchema } from '../../lib/storage';
 
 interface SettingsViewProps {
   settings: StoreSettings;
@@ -69,6 +70,7 @@ interface SettingsViewProps {
   ordersCount?: number;
   onResetData?: () => void;
   products?: Product[];
+  onUpdateProducts?: (products: Product[]) => void;
   categories?: string[];
   customers?: Customer[];
   ingredients?: Ingredient[];
@@ -135,6 +137,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   ordersCount,
   onResetData,
   products = [],
+  onUpdateProducts,
   categories = [],
   customers = [],
   ingredients = [],
@@ -169,6 +172,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [remoteRevision, setRemoteRevision] = useState<number | null>(null);
   const [remoteBackup, setRemoteBackup] = useState<unknown>(null);
   const [overwriteApproved, setOverwriteApproved] = useState(false);
+  const [catalogRevision, setCatalogRevision] = useState<number | null>(null);
+  const [remoteCatalogProducts, setRemoteCatalogProducts] = useState<Product[] | null>(null);
+  const [applyCatalogApproved, setApplyCatalogApproved] = useState(false);
+  const [replaceCatalogApproved, setReplaceCatalogApproved] = useState(false);
 
   useEffect(() => {
     if (!apiSession) return;
@@ -199,6 +206,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           setRemoteRevision(null);
           setRemoteBackup(null);
           setOverwriteApproved(false);
+          setCatalogRevision(null);
+          setRemoteCatalogProducts(null);
+          setApplyCatalogApproved(false);
+          setReplaceCatalogApproved(false);
         }
       });
     return () => { cancelled = true; };
@@ -231,6 +242,90 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return `/api/v1/stores/${encodeURIComponent(storeId)}/backup`;
   };
 
+  const getProductsPath = () => `${getRemotePath().replace(/\/backup$/, '/products')}`;
+
+  const handleLoadRemoteCatalog = async () => {
+    if (!apiSession) return;
+    setIsSyncing(true);
+    setImportError(null);
+    try {
+      const result = await requestApi(apiEndpoint, getProductsPath(), apiSession.token);
+      if (!Number.isSafeInteger(result.revision) || result.revision < 0 || !Array.isArray(result.products)) {
+        throw new Error('Respons katalog dari server tidak valid.');
+      }
+      const parsed = ProductSchema.array().safeParse(result.products);
+      if (!parsed.success || new Set(parsed.data.map((product) => product.id)).size !== parsed.data.length) {
+        throw new Error('Katalog server berisi produk yang tidak valid atau ID duplikat.');
+      }
+      setCatalogRevision(result.revision);
+      setRemoteCatalogProducts(parsed.data);
+      setApplyCatalogApproved(false);
+      setReplaceCatalogApproved(false);
+      setApiStatus(`Katalog server dimuat • ${parsed.data.length} produk • revision ${result.revision}`);
+    } catch (error) {
+      if (clearSessionIfUnauthorized(error)) {
+        setApiSessionState(null);
+        setApiStoreId('');
+        setCatalogRevision(null);
+        setRemoteCatalogProducts(null);
+        setApplyCatalogApproved(false);
+        setReplaceCatalogApproved(false);
+        setApiStatus('Sesi berakhir. Silakan login kembali.');
+      }
+      setImportError(error instanceof Error ? error.message : 'Tidak dapat memuat katalog server.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleApplyRemoteCatalog = () => {
+    if (!remoteCatalogProducts || !applyCatalogApproved || !onUpdateProducts) return;
+    setLocalSnapshots(saveLocalSnapshot(getCurrentBackupPayload(), 'Sebelum katalog server diterapkan'));
+    onUpdateProducts(remoteCatalogProducts);
+    setApplyCatalogApproved(false);
+    setApiStatus(`Katalog server diterapkan ke perangkat • ${remoteCatalogProducts.length} produk`);
+    showToast('Katalog server diterapkan. Snapshot katalog lokal sebelumnya tersimpan.');
+  };
+
+  const handleSaveLocalCatalog = async () => {
+    if (!apiSession || catalogRevision === null) return;
+    if (remoteCatalogProducts && remoteCatalogProducts.length > 0 && !replaceCatalogApproved) return;
+    setIsSyncing(true);
+    setImportError(null);
+    try {
+      const result = await requestApi(apiEndpoint, getProductsPath(), apiSession.token, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ expectedRevision: catalogRevision, products }),
+      });
+      if (!Number.isSafeInteger(result.revision) || result.revision !== catalogRevision + 1) {
+        throw new Error('Respons revision katalog server tidak valid.');
+      }
+      setCatalogRevision(result.revision);
+      setRemoteCatalogProducts(products);
+      setReplaceCatalogApproved(false);
+      setApiStatus(`Katalog perangkat tersimpan • ${products.length} produk • revision ${result.revision}`);
+    } catch (error) {
+      if (clearSessionIfUnauthorized(error)) {
+        setApiSessionState(null);
+        setApiStoreId('');
+        setCatalogRevision(null);
+        setRemoteCatalogProducts(null);
+        setApplyCatalogApproved(false);
+        setReplaceCatalogApproved(false);
+        setApiStatus('Sesi berakhir. Silakan login kembali.');
+      } else if (error instanceof ApiRequestError && error.status === 409) {
+        setCatalogRevision(null);
+        setRemoteCatalogProducts(null);
+        setReplaceCatalogApproved(false);
+        setApiStatus('Revision katalog berubah. Muat ulang katalog server.');
+      }
+      setImportError(error instanceof Error ? error.message : 'Tidak dapat menyimpan katalog ke server.');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   const handleApiLogin = async () => {
     setIsSyncing(true);
     setImportError(null);
@@ -250,6 +345,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (session.stores.length > 0) setApiStoreId(session.stores[0].storeId);
       setRemoteRevision(null);
       setRemoteBackup(null);
+      setCatalogRevision(null);
+      setRemoteCatalogProducts(null);
+      setApplyCatalogApproved(false);
+      setReplaceCatalogApproved(false);
       setApiStatus(`Login sebagai ${session.user.email}`);
       playSound('chime_ready');
     } catch (error) {
@@ -261,7 +360,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
-  const handleApiLogout = async () => {
+  const handleApiLogout = async (statusMessage = 'Logout') => {
     if (apiSession) {
       try {
         await requestApi(apiEndpoint, '/api/v1/auth/logout', apiSession.token, { method: 'POST' });
@@ -274,7 +373,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setRemoteRevision(null);
     setRemoteBackup(null);
     setOverwriteApproved(false);
-    setApiStatus('Logout');
+    setCatalogRevision(null);
+    setRemoteCatalogProducts(null);
+    setApplyCatalogApproved(false);
+    setReplaceCatalogApproved(false);
+    setApiStatus(statusMessage);
   };
 
   const readRemoteBackup = async () => {
@@ -1207,7 +1310,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <div className="flex items-center gap-2">
                   <Database className="w-4 h-4 text-cyan-400" />
                   <div>
-                    <h4 className="text-xs font-bold text-slate-100 font-mono">Backup Server MongoDB</h4>
+                    <h4 className="text-xs font-bold text-slate-100 font-mono">Server MongoDB & API Outlet</h4>
                     <span className="text-[10px] text-slate-400 block font-mono">
                       Sesi akun hanya disimpan di memori aplikasi dan berakhir setelah 12 jam.
                     </span>
@@ -1225,14 +1328,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     type="url"
                     value={apiEndpoint}
                     onChange={(event) => {
-                      void handleApiLogout();
+                      void handleApiLogout('Belum terhubung');
                       setApiEndpoint(event.target.value);
                       setRemoteRevision(null);
                       setRemoteBackup(null);
+                      setCatalogRevision(null);
+                      setRemoteCatalogProducts(null);
+                      setApplyCatalogApproved(false);
+                      setReplaceCatalogApproved(false);
                       setApiStatus('Belum terhubung');
                     }}
                     placeholder="https://pos.example.com"
                     autoComplete="url"
+                    disabled={isSyncing}
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
                   />
                 </div>
@@ -1267,10 +1375,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       setRemoteRevision(null);
                       setRemoteBackup(null);
                       setOverwriteApproved(false);
+                      setCatalogRevision(null);
+                      setRemoteCatalogProducts(null);
+                      setApplyCatalogApproved(false);
+                      setReplaceCatalogApproved(false);
                       setApiStatus(`Login sebagai ${apiSession.user.email}`);
                     }}
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
-                    disabled={apiSession.stores.length === 0}
+                    disabled={isSyncing || apiSession.stores.length === 0}
                   >
                     {apiSession.stores.map((store) => (
                       <option key={store.storeId} value={store.storeId}>
@@ -1283,7 +1395,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               <p className="text-[10px] text-amber-300/90 font-mono">
-                Backup server memuat data operasional outlet. Gunakan HTTPS untuk server jarak jauh. Muat ulang aplikasi akan mengharuskan login lagi.
+                Gunakan HTTPS untuk server jarak jauh. Backup memuat data operasional outlet; muat ulang aplikasi akan mengharuskan login lagi.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-2">
@@ -1299,7 +1411,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 ) : (
                   <button
                     type="button"
-                    onClick={handleApiLogout}
+                    onClick={() => handleApiLogout()}
                     disabled={isSyncing}
                     className="py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-100 font-bold rounded-lg text-xs border border-slate-700 font-mono"
                   >
@@ -1307,6 +1419,75 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   </button>
                 )}
               </div>
+
+              {apiSession && (
+                <div className="p-3 rounded-xl border border-cyan-500/20 bg-slate-900/70 space-y-2.5">
+                  <div>
+                    <h5 className="text-xs font-bold text-slate-100 font-mono">Katalog Produk (REST)</h5>
+                    <p className="mt-1 text-[10px] text-slate-400 font-mono">
+                      Muat katalog server untuk ditinjau, lalu pilih apakah akan diterapkan ke perangkat atau diganti dengan katalog lokal.
+                    </p>
+                    {catalogRevision !== null && remoteCatalogProducts && (
+                      <p className="mt-1 text-[10px] text-cyan-300 font-mono">
+                        Server: {remoteCatalogProducts.length} produk • revision {catalogRevision}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <button
+                      type="button"
+                      onClick={handleLoadRemoteCatalog}
+                      disabled={isSyncing || !apiSession.stores.some((store) => store.storeId === apiStoreId)}
+                      className="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-100 font-bold rounded-lg text-xs border border-slate-700 font-mono"
+                    >
+                      {isSyncing ? 'Memuat…' : 'Muat Katalog Server'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSaveLocalCatalog}
+                      disabled={isSyncing || catalogRevision === null || !['owner', 'manager'].includes(apiSession.stores.find((store) => store.storeId === apiStoreId)?.role || '') || (!!remoteCatalogProducts?.length && !replaceCatalogApproved)}
+                      className="flex-1 py-2 px-3 bg-cyan-700 hover:bg-cyan-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs font-mono"
+                    >
+                      {isSyncing ? 'Menyimpan…' : `Kirim ${products.length} Produk Lokal`}
+                    </button>
+                  </div>
+
+                  {remoteCatalogProducts && (
+                    <div className="space-y-2">
+                      <label className="flex items-start gap-2 p-2 rounded-lg border border-cyan-500/20 bg-cyan-500/5 text-[10px] text-cyan-100 font-mono">
+                        <input
+                          type="checkbox"
+                          checked={applyCatalogApproved}
+                          onChange={(event) => setApplyCatalogApproved(event.target.checked)}
+                          className="mt-0.5 accent-cyan-500"
+                        />
+                        <span>Saya setuju mengganti katalog perangkat dengan {remoteCatalogProducts.length} produk dari server.</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleApplyRemoteCatalog}
+                        disabled={!applyCatalogApproved || !onUpdateProducts}
+                        className="w-full py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-cyan-200 font-bold rounded-lg text-xs border border-cyan-500/30 font-mono"
+                      >
+                        Terapkan Katalog Server ke Perangkat
+                      </button>
+                      {remoteCatalogProducts.length > 0 && (
+                        <label className="flex items-start gap-2 p-2 rounded-lg border border-amber-500/30 bg-amber-500/5 text-[10px] text-amber-200 font-mono">
+                          <input
+                            type="checkbox"
+                            checked={replaceCatalogApproved}
+                            onChange={(event) => setReplaceCatalogApproved(event.target.checked)}
+                            className="mt-0.5 accent-amber-500"
+                            disabled={!['owner', 'manager'].includes(apiSession.stores.find((store) => store.storeId === apiStoreId)?.role || '')}
+                          />
+                          <span>Saya setuju mengganti katalog server dengan seluruh {products.length} produk dari perangkat ini.</span>
+                        </label>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {remoteBackup !== null && (
                 <label className="flex items-start gap-2 p-2 rounded-lg border border-amber-500/30 bg-amber-500/5 text-[11px] text-amber-200 font-mono">

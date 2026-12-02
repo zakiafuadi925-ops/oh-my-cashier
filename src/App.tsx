@@ -593,6 +593,7 @@ export const App: React.FC = () => {
               settings={settings}
               ordersCount={orders.length}
               products={products}
+              onUpdateProducts={setProducts}
               categories={categories}
               customers={customers}
               ingredients={ingredients}

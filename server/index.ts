@@ -504,7 +504,12 @@ app.put('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner',
 });
 
 app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
-  if (error instanceof SyntaxError) {
+  const requestError = error as { type?: string; status?: number };
+  if (requestError?.type === 'entity.too.large') {
+    res.status(413).json({ error: 'Ukuran body melebihi batas API 15 MB.' });
+    return;
+  }
+  if (error instanceof SyntaxError || requestError?.type === 'entity.parse.failed') {
     res.status(400).json({ error: 'Body harus berupa JSON yang valid.' });
     return;
   }

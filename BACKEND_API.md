@@ -6,12 +6,12 @@ Dokumen ini membedakan kemampuan backend yang sudah tersedia dari rancangan untu
 
 - `server/index.ts` terhubung ke MongoDB dan menyimpan satu dokumen backup per `storeId` di `omc_store_backups`.
 - API menyediakan `GET`/`PUT /api/v1/stores/:storeId/products` dan `GET`/`PUT /api/v1/stores/:storeId/backup`, keduanya dengan pemeriksaan revision untuk mencegah overwrite bersamaan.
-- Backup tetap ditransfer manual dari Settings. POS masih membaca/menulis katalog dan transaksi ke `localStorage`; endpoint katalog produk belum dipakai oleh UI dan belum ada resource order, stok bahan, pelanggan, atau shift.
+- Backup tetap ditransfer manual dari Settings. POS tetap beroperasi dari `localStorage`; Settings kini dapat memuat katalog server secara manual atau mengirim katalog lokal. Belum ada resource order, stok bahan, pelanggan, atau shift.
 - Login user sekarang tersedia untuk akun owner pertama yang dibuat melalui `BOOTSTRAP_OWNER_*` pada startup awal.
 - Login menerbitkan bearer session acak 12 jam; hanya SHA-256 token digest yang disimpan di MongoDB. Logout mencabut sesi. Client menyimpan token di memori saja; reload aplikasi memerlukan login ulang.
 - Saat halaman Settings dibuka kembali selama aplikasi masih hidup, client memvalidasi sesi lewat `GET /api/v1/auth/me` dan memperbarui daftar outlet/role dari server. Sesi yang telah kedaluwarsa atau dicabut dibersihkan dari memori client.
 - Backup GET/PUT memeriksa membership outlet di server. Hanya role `owner` dan `manager` yang boleh membaca atau menulis snapshot karena snapshot berisi seluruh data outlet.
-- Produk GET menerima semua role outlet aktif. Produk PUT hanya menerima owner/manager, memvalidasi setiap item dengan schema produk aplikasi, menolak ID duplikat, dan membatasi satu katalog ke 10.000 produk. Katalog tersimpan di `omc_store_products`; resource ini belum dihubungkan ke state POS/localStorage.
+- Produk GET menerima semua role outlet aktif. Produk PUT hanya menerima owner/manager, memvalidasi setiap item dengan schema produk aplikasi, menolak ID duplikat, dan membatasi satu katalog ke 10.000 produk. Settings hanya menerapkan katalog ke state/localStorage setelah konfirmasi dan membuat snapshot lokal sebelumnya.
 - User invite, perubahan/reset password, refresh token, API domain transaksi, dan sinkronisasi otomatis belum tersedia. API remote tetap harus ditempatkan di balik HTTPS.
 
 ## Rancangan autentikasi yang disarankan
@@ -71,7 +71,7 @@ Endpoint yang tersedia diimplementasikan di `server/index.ts`. Untuk endpoint ba
 
 - `GET /api/v1/stores/:storeId/products` mengembalikan `{ storeId, revision, updatedAt, products }`. Outlet yang belum memiliki katalog mendapat revision `0` dan array kosong.
 - `PUT /api/v1/stores/:storeId/products` menerima `{ expectedRevision, products }` dan mengganti seluruh katalog secara atomik. Kirim revision dari GET; konflik mengembalikan `409`. Tiap produk harus mengikuti `ProductSchema` dan memiliki `id` unik di katalog.
-- Perubahan ini hanya menyediakan resource server. Belum ada impor awal otomatis dari localStorage/backup, dan UI POS belum membaca atau menyimpan katalog ke endpoint ini.
+- Settings dapat memuat katalog untuk ditinjau, menerapkannya ke perangkat dengan konfirmasi, atau mengirim seluruh katalog lokal setelah revision dibaca. Pengiriman katalog yang sudah ada di server memerlukan konfirmasi overwrite. Sinkronisasi tidak berjalan otomatis; POS memakai data lokal sampai pengguna menerapkan katalog server.
 
 ## Tahapan migrasi
 
