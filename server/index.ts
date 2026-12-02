@@ -3,6 +3,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { MongoClient, type Collection } from 'mongodb';
 import dotenv from 'dotenv';
 import { validateBackupJson } from '../src/utils/mobileStorage';
+import { ProductSchema } from '../src/lib/storage.ts';
+import type { Product } from '../src/types';
 
 dotenv.config();
 
@@ -27,6 +29,13 @@ interface StoredBackup {
   revision: number;
   updatedAt: string;
   backup: unknown;
+}
+
+interface StoredProductCatalog {
+  storeId: string;
+  revision: number;
+  updatedAt: string;
+  products: Product[];
 }
 
 type UserRole = 'owner' | 'manager' | 'cashier' | 'viewer';
@@ -76,6 +85,7 @@ const client = new MongoClient(mongoUri, {
   serverSelectionTimeoutMS: 10000,
 });
 let backups: Collection<StoredBackup>;
+let productCatalogs: Collection<StoredProductCatalog>;
 let users: Collection<StoredUser>;
 let memberships: Collection<StoreMembership>;
 let sessions: Collection<StoredSession>;
@@ -377,6 +387,77 @@ app.get('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner',
   }
 });
 
+app.get('/api/v1/stores/:storeId/products', authenticate, authorizeStore(['owner', 'manager', 'cashier', 'viewer']), async (req, res) => {
+  const { storeId } = req.params;
+  try {
+    const catalog = await productCatalogs.findOne({ storeId });
+    res.json({
+      storeId,
+      revision: catalog?.revision ?? 0,
+      updatedAt: catalog?.updatedAt ?? null,
+      products: catalog?.products ?? [],
+    });
+  } catch {
+    res.status(503).json({ error: 'Tidak dapat membaca katalog produk dari database.' });
+  }
+});
+
+app.put('/api/v1/stores/:storeId/products', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
+  const { storeId } = req.params;
+  const expectedRevision = req.body?.expectedRevision;
+  const products = req.body?.products;
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
+    res.status(400).json({ error: 'expectedRevision wajib berupa integer nol atau lebih.' });
+    return;
+  }
+  if (!Array.isArray(products) || products.length > 10000) {
+    res.status(400).json({ error: 'products harus berupa array dengan maksimal 10.000 produk.' });
+    return;
+  }
+
+  const parsedProducts: Product[] = [];
+  const productIds = new Set<string>();
+  for (const candidate of products) {
+    const parsed = ProductSchema.safeParse(candidate);
+    if (!parsed.success) {
+      res.status(422).json({ error: 'Satu atau lebih produk tidak sesuai schema katalog.' });
+      return;
+    }
+    if (productIds.has(parsed.data.id)) {
+      res.status(422).json({ error: 'Setiap produk harus memiliki id unik dalam outlet.' });
+      return;
+    }
+    productIds.add(parsed.data.id);
+    parsedProducts.push(parsed.data);
+  }
+
+  const updatedAt = new Date().toISOString();
+  const nextCatalog: StoredProductCatalog = {
+    storeId,
+    revision: expectedRevision + 1,
+    updatedAt,
+    products: parsedProducts,
+  };
+  try {
+    const result = await productCatalogs.replaceOne(
+      { storeId, revision: expectedRevision },
+      nextCatalog,
+      { upsert: expectedRevision === 0 },
+    );
+    if (result.matchedCount === 0 && result.upsertedCount === 0) {
+      res.status(409).json({ error: 'Revision katalog sudah berubah. Muat ulang sebelum menyimpan.' });
+      return;
+    }
+    res.json({ storeId, revision: nextCatalog.revision, updatedAt });
+  } catch (error) {
+    if ((error as { code?: number })?.code === 11000) {
+      res.status(409).json({ error: 'Katalog outlet diubah oleh permintaan lain. Muat ulang lalu coba lagi.' });
+      return;
+    }
+    res.status(503).json({ error: 'Tidak dapat menyimpan katalog produk ke database.' });
+  }
+});
+
 app.put('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
   const { storeId } = req.params;
 
@@ -434,10 +515,12 @@ async function start() {
   await client.connect();
   await client.db(mongoDatabase).command({ ping: 1 });
   backups = client.db(mongoDatabase).collection<StoredBackup>('omc_store_backups');
+  productCatalogs = client.db(mongoDatabase).collection<StoredProductCatalog>('omc_store_products');
   users = client.db(mongoDatabase).collection<StoredUser>('omc_users');
   memberships = client.db(mongoDatabase).collection<StoreMembership>('omc_store_memberships');
   sessions = client.db(mongoDatabase).collection<StoredSession>('omc_auth_sessions');
   await backups.createIndex({ storeId: 1 }, { unique: true });
+  await productCatalogs.createIndex({ storeId: 1 }, { unique: true });
   await users.createIndex({ emailLower: 1 }, { unique: true });
   await memberships.createIndex({ userId: 1, storeId: 1 }, { unique: true });
   await sessions.createIndex({ tokenHash: 1 }, { unique: true });

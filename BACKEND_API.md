@@ -5,11 +5,13 @@ Dokumen ini membedakan kemampuan backend yang sudah tersedia dari rancangan untu
 ## Kondisi saat ini
 
 - `server/index.ts` terhubung ke MongoDB dan menyimpan satu dokumen backup per `storeId` di `omc_store_backups`.
-- API yang tersedia hanya `GET` dan `PUT /api/v1/stores/:storeId/backup`, dengan pemeriksaan revision untuk mencegah overwrite bersamaan.
-- Transfer dilakukan manual dari Settings. POS tetap membaca dan menulis transaksi ke `localStorage`; belum ada REST resource untuk produk, order, stok, pelanggan, atau shift.
+- API menyediakan `GET`/`PUT /api/v1/stores/:storeId/products` dan `GET`/`PUT /api/v1/stores/:storeId/backup`, keduanya dengan pemeriksaan revision untuk mencegah overwrite bersamaan.
+- Backup tetap ditransfer manual dari Settings. POS masih membaca/menulis katalog dan transaksi ke `localStorage`; endpoint katalog produk belum dipakai oleh UI dan belum ada resource order, stok bahan, pelanggan, atau shift.
 - Login user sekarang tersedia untuk akun owner pertama yang dibuat melalui `BOOTSTRAP_OWNER_*` pada startup awal.
 - Login menerbitkan bearer session acak 12 jam; hanya SHA-256 token digest yang disimpan di MongoDB. Logout mencabut sesi. Client menyimpan token di memori saja; reload aplikasi memerlukan login ulang.
+- Saat halaman Settings dibuka kembali selama aplikasi masih hidup, client memvalidasi sesi lewat `GET /api/v1/auth/me` dan memperbarui daftar outlet/role dari server. Sesi yang telah kedaluwarsa atau dicabut dibersihkan dari memori client.
 - Backup GET/PUT memeriksa membership outlet di server. Hanya role `owner` dan `manager` yang boleh membaca atau menulis snapshot karena snapshot berisi seluruh data outlet.
+- Produk GET menerima semua role outlet aktif. Produk PUT hanya menerima owner/manager, memvalidasi setiap item dengan schema produk aplikasi, menolak ID duplikat, dan membatasi satu katalog ke 10.000 produk. Katalog tersimpan di `omc_store_products`; resource ini belum dihubungkan ke state POS/localStorage.
 - User invite, perubahan/reset password, refresh token, API domain transaksi, dan sinkronisasi otomatis belum tersedia. API remote tetap harus ditempatkan di balik HTTPS.
 
 ## Rancangan autentikasi yang disarankan
@@ -31,6 +33,8 @@ Gunakan akun individual berbasis email dan kata sandi. Untuk bootstrap pertama, 
 | `omc_users` | Email ternormalisasi, `passwordHash`, status, waktu dibuat | Unique `{ emailLower: 1 }` |
 | `omc_store_memberships` | `userId`, `storeId`, role dan status | Unique `{ userId: 1, storeId: 1 }` |
 | `omc_auth_sessions` | `userId`, `tokenHash`, masa berlaku, waktu pencabutan | Unique token hash; indeks TTL untuk cleanup |
+| `omc_store_products` | Katalog produk dan revision per outlet | Unique `{ storeId: 1 }` |
+| `omc_store_backups` | Snapshot backup manual dan revision per outlet | Unique `{ storeId: 1 }` |
 | `omc_store_invites` | Target user lanjutan: email, `storeId`, role, token hash, masa berlaku/pemakaian | Unique token hash; indeks TTL untuk cleanup |
 
 > TTL MongoDB hanya untuk pembersihan dokumen kedaluwarsa; API tetap harus menolak sesi/undangan berdasarkan `expiresAt` pada setiap pemakaian.
@@ -55,13 +59,19 @@ Semua resource outlet berada di bawah `/api/v1/stores/:storeId`. Semua endpoint 
 | Tersedia | `POST` | `/api/v1/auth/logout` | Cabut sesi saat ini |
 | Tersedia | `GET` | `/api/v1/auth/me` | Identitas user dan membership aktif |
 | Rencana | `POST` | `/api/v1/stores/:storeId/invites` | Undang user; hanya owner/manager sesuai izin |
-| Rencana | `GET` | `/api/v1/stores/:storeId/products` | Baca katalog outlet |
+| Tersedia | `GET`, `PUT` | `/api/v1/stores/:storeId/products` | Baca atau ganti katalog outlet dengan revision |
 | Rencana | `GET`, `POST` | `/api/v1/stores/:storeId/orders` | Baca/buat order dengan idempotency key |
 | Rencana | `GET`, `PUT` | `/api/v1/stores/:storeId/inventory` | Baca/perbarui stok dengan versi dokumen |
 | Rencana | `GET`, `POST` | `/api/v1/stores/:storeId/shifts` | Baca/buka/tutup shift sesuai izin |
 | Tersedia | `GET`, `PUT` | `/api/v1/stores/:storeId/backup` | Transfer backup manual, hanya owner/manager |
 
 Endpoint yang tersedia diimplementasikan di `server/index.ts`. Untuk endpoint baru, gunakan kode status konsisten: `401` tanpa sesi valid, `403` tanpa izin, `404` untuk resource yang tidak dapat diakses, `409` untuk versi/idempotency yang bentrok, `422` untuk payload valid secara JSON tetapi melanggar aturan domain.
+
+### Kontrak katalog produk
+
+- `GET /api/v1/stores/:storeId/products` mengembalikan `{ storeId, revision, updatedAt, products }`. Outlet yang belum memiliki katalog mendapat revision `0` dan array kosong.
+- `PUT /api/v1/stores/:storeId/products` menerima `{ expectedRevision, products }` dan mengganti seluruh katalog secara atomik. Kirim revision dari GET; konflik mengembalikan `409`. Tiap produk harus mengikuti `ProductSchema` dan memiliki `id` unik di katalog.
+- Perubahan ini hanya menyediakan resource server. Belum ada impor awal otomatis dari localStorage/backup, dan UI POS belum membaca atau menyimpan katalog ke endpoint ini.
 
 ## Tahapan migrasi
 

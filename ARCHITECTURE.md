@@ -4,7 +4,7 @@ Dokumen ini menjelaskan arsitektur yang terlihat pada implementasi saat ini. Gam
 
 ## Gambaran sistem
 
-OMC adalah aplikasi React single-page. Vite membangun bundle web statis, sementara Capacitor menyediakan jalur pembungkusan Android. API backend opsional menyimpan backup ke MongoDB dan UI mendukung transfer manual; transaksi aktif tetap dikelola di storage lokal.
+OMC adalah aplikasi React single-page. Vite membangun bundle web statis, sementara Capacitor menyediakan jalur pembungkusan Android. API backend opsional menyimpan katalog produk dan backup outlet di MongoDB; backup mendukung transfer manual, sementara transaksi aktif tetap dikelola di storage lokal.
 
 ```mermaid
 flowchart LR
@@ -65,7 +65,7 @@ Detail invarian dan edge case ada di [DEVELOPMENT.md](DEVELOPMENT.md).
 
 - **Web:** Vite menghasilkan aset statis di `dist/`.
 - **Android:** `capacitor.config.ts` menetapkan app ID `com.ohmycashier.pos`, nama aplikasi, `webDir` dan pengaturan splash screen. Folder platform Android dapat dibuat/disinkronkan melalui Capacitor dan toolchain Android.
-- **Backend opsional:** `server/index.ts` menjalankan Express API yang membaca `MONGODB_URI` dari environment server. API menerima dan mengembalikan backup per outlet, dengan revision check untuk mencegah penimpaan bersamaan. Settings mendukung transfer backup manual; transaksi aktif tetap memakai `localStorage`.
+- **Backend opsional:** `server/index.ts` menjalankan Express API yang membaca `MONGODB_URI` dari environment server. API menyediakan katalog produk dan backup per outlet dengan revision check. Settings mendukung transfer backup manual; resource katalog produk belum dihubungkan ke UI, dan data operasional aktif tetap memakai `localStorage`.
 - **Perangkat:** penyimpanan tetap lokal. Fitur cetak, barcode/kamera, clipboard dan share bergantung pada browser/runtime serta perlu diverifikasi pada targetnya.
 
 ## Batasan desain saat ini

@@ -83,7 +83,7 @@ Fondasi aktual:
 - [x] Sediakan API backend awal untuk menyimpan dan mengambil backup outlet di MongoDB dengan revision check.
 - [x] Tambahkan transfer backup manual dari UI, preview restore server, login user, pemilihan outlet, dan konfirmasi saat overwrite.
 
-Kondisi API saat ini: hanya data backup yang ditransfer manual melalui MongoDB; order dan data POS lain belum memakai REST resource. Bootstrap owner, sesi login, membership, dan role untuk backup sudah ada. Rincian implementasi dan batasan ada di [BACKEND_API.md](BACKEND_API.md).
+Kondisi API saat ini: katalog produk memiliki REST resource revision-aware dan backup ditransfer manual melalui MongoDB; POS belum memakai katalog API dan order/data operasional lain belum memiliki REST resource. Bootstrap owner, sesi login, membership, dan role sudah ada. Rincian implementasi dan batasan ada di [BACKEND_API.md](BACKEND_API.md).
 
 #### 4.1 Identitas dan akses outlet
 
@@ -96,6 +96,7 @@ Kondisi API saat ini: hanya data backup yang ditransfer manual melalui MongoDB; 
 
 #### 4.2 REST data dan sinkronisasi offline-first
 
+- [x] Sediakan REST katalog produk per outlet dengan validasi schema, pemeriksaan role, dan optimistic revision.
 - [ ] Tetapkan resource REST dan schema MongoDB untuk produk, pelanggan, bahan, order, shift, dan pengaturan outlet.
 - [ ] Rancang ID global, revision, audit log, idempotency order/pembayaran, serta perilaku retry dan konflik.
 - [ ] Tambahkan outbox lokal dan sinkronkan transaksi setelah server mengakui perubahan; pertahankan operasi kasir offline.

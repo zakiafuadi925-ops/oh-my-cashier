@@ -274,60 +274,68 @@ export const IngredientsView: React.FC<IngredientsViewProps> = ({
       </div>
 
       {/* Navigation Sub-Tabs */}
-      <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 p-1 rounded-xl text-xs font-semibold">
+      <div className="px-4 py-2.5 bg-slate-950 border-b border-slate-800 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 min-w-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 xl:flex xl:flex-wrap items-stretch gap-1.5 bg-slate-900 border border-slate-800 p-1 rounded-xl text-xs font-semibold w-full xl:w-auto min-w-0">
           <button
+            type="button"
+            aria-pressed={activeTab === 'stok'}
             onClick={() => setActiveTab('stok')}
-            className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`w-full xl:w-auto min-w-0 min-h-12 px-2 sm:px-3 py-2 rounded-lg transition-colors flex items-center justify-start xl:justify-center gap-1.5 ${
               activeTab === 'stok'
                 ? 'bg-slate-800 text-orange-400 border border-slate-700 shadow-2xs font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Boxes className="w-3.5 h-3.5" />
-            <span>Daftar Stok Bahan ({ingredients.length})</span>
+            <Boxes className="w-3.5 h-3.5 shrink-0" />
+            <span className="min-w-0 text-left leading-tight">Daftar Stok Bahan ({ingredients.length})</span>
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === 'expiry'}
             onClick={() => setActiveTab('expiry')}
-            className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`w-full xl:w-auto min-w-0 min-h-12 px-2 sm:px-3 py-2 rounded-lg transition-colors flex items-center justify-start xl:justify-center gap-1.5 ${
               activeTab === 'expiry'
                 ? 'bg-slate-800 text-amber-400 border border-slate-700 shadow-2xs font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <Calendar className="w-3.5 h-3.5 text-amber-400" />
-            <span>Laporan Batch & Kedaluwarsa</span>
+            <Calendar className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <span className="min-w-0 text-left leading-tight">Laporan Batch & Kedaluwarsa</span>
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === 'recipes'}
             onClick={() => setActiveTab('recipes')}
-            className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`w-full xl:w-auto min-w-0 min-h-12 px-2 sm:px-3 py-2 rounded-lg transition-colors flex items-center justify-start xl:justify-center gap-1.5 ${
               activeTab === 'recipes'
                 ? 'bg-slate-800 text-emerald-400 border border-slate-700 shadow-2xs font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <UtensilsCrossed className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Resep Menu (BOM)</span>
+            <UtensilsCrossed className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span className="min-w-0 text-left leading-tight">Resep Menu (BOM)</span>
           </button>
 
           <button
+            type="button"
+            aria-pressed={activeTab === 'usage'}
             onClick={() => setActiveTab('usage')}
-            className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+            className={`w-full xl:w-auto min-w-0 min-h-12 px-2 sm:px-3 py-2 rounded-lg transition-colors flex items-center justify-start xl:justify-center gap-1.5 ${
               activeTab === 'usage'
                 ? 'bg-slate-800 text-blue-400 border border-slate-700 shadow-2xs font-bold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            <TrendingDown className="w-3.5 h-3.5 text-blue-400" />
-            <span>Pemakaian Bahan Terjual</span>
+            <TrendingDown className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <span className="min-w-0 text-left leading-tight">Pemakaian Bahan Terjual</span>
           </button>
         </div>
 
         {/* Quick Search */}
         {activeTab !== 'usage' && (
-          <div className="relative min-w-[200px] max-w-xs">
+          <div className="relative w-full xl:w-64 min-w-0 shrink-0">
             <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"

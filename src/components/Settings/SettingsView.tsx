@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import {
   StoreSettings,
   Product,
@@ -81,6 +81,13 @@ interface SettingsViewProps {
   onThemeChange?: (newTheme: AppTheme) => void;
 }
 
+class ApiRequestError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
 async function requestApi(
   endpoint: string,
   path: string,
@@ -110,9 +117,15 @@ async function requestApi(
   const response = await fetch(`${base}${path}`, { ...init, headers });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(result.error || `Permintaan API gagal (HTTP ${response.status}).`);
+    throw new ApiRequestError(result.error || `Permintaan API gagal (HTTP ${response.status}).`, response.status);
   }
   return result;
+}
+
+function clearSessionIfUnauthorized(error: unknown): boolean {
+  if (!(error instanceof ApiRequestError) || error.status !== 401) return false;
+  storeApiSession(null);
+  return true;
 }
 
 export const SettingsView: React.FC<SettingsViewProps> = ({
@@ -156,6 +169,42 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [remoteRevision, setRemoteRevision] = useState<number | null>(null);
   const [remoteBackup, setRemoteBackup] = useState<unknown>(null);
   const [overwriteApproved, setOverwriteApproved] = useState(false);
+
+  useEffect(() => {
+    if (!apiSession) return;
+    let cancelled = false;
+    requestApi(apiEndpoint, '/api/v1/auth/me', apiSession.token)
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.user?.id || !Array.isArray(result.stores)) {
+          throw new Error('Respons profil API tidak valid.');
+        }
+        const refreshedSession: ApiSession = {
+          ...apiSession,
+          user: result.user,
+          stores: result.stores,
+        };
+        storeApiSession(refreshedSession);
+        setApiSessionState(refreshedSession);
+        if (!result.stores.some((store: ApiSession['stores'][number]) => store.storeId === apiStoreId)) {
+          setApiStoreId(result.stores[0]?.storeId ?? '');
+        }
+      })
+      .catch((error: unknown) => {
+        if (cancelled) return;
+        if (clearSessionIfUnauthorized(error)) {
+          setApiSessionState(null);
+          setApiStoreId('');
+          setApiStatus('Sesi berakhir. Silakan login kembali.');
+          setRemoteRevision(null);
+          setRemoteBackup(null);
+          setOverwriteApproved(false);
+        }
+      });
+    return () => { cancelled = true; };
+  // Validate an existing in-memory session when the settings screen is opened.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -256,7 +305,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       );
       playSound('chime_ready');
     } catch (error) {
-      setApiStatus('Koneksi gagal');
+      const sessionExpired = clearSessionIfUnauthorized(error);
+      if (sessionExpired) {
+        setApiSessionState(null);
+        setApiStoreId('');
+        setRemoteRevision(null);
+        setRemoteBackup(null);
+        setOverwriteApproved(false);
+        setApiStatus('Sesi berakhir. Silakan login kembali.');
+      } else {
+        setApiStatus('Koneksi gagal');
+      }
       setImportError(error instanceof Error ? error.message : 'Tidak dapat menghubungi API.');
       playSound('beep');
     } finally {
@@ -280,6 +339,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setApiStatus(`Backup server siap dipulihkan • revision ${result.revision}`);
       playSound('beep');
     } catch (error) {
+      if (clearSessionIfUnauthorized(error)) {
+        setApiSessionState(null);
+        setApiStoreId('');
+        setRemoteRevision(null);
+        setRemoteBackup(null);
+        setOverwriteApproved(false);
+        setApiStatus('Sesi berakhir. Silakan login kembali.');
+      }
       setImportError(error instanceof Error ? error.message : 'Tidak dapat memuat backup server.');
       playSound('beep');
     } finally {
@@ -315,7 +382,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setApiStatus(`Backup tersimpan di server • revision ${response.revision}`);
       playSound('chime_ready');
     } catch (error) {
-      setApiStatus('Penyimpanan gagal');
+      const sessionExpired = clearSessionIfUnauthorized(error);
+      if (sessionExpired) {
+        setApiSessionState(null);
+        setApiStoreId('');
+        setRemoteRevision(null);
+        setRemoteBackup(null);
+        setOverwriteApproved(false);
+        setApiStatus('Sesi berakhir. Silakan login kembali.');
+      } else {
+        setApiStatus('Penyimpanan gagal');
+      }
       setImportError(error instanceof Error ? error.message : 'Tidak dapat menyimpan backup ke server.');
       setRemoteRevision(null);
       playSound('beep');

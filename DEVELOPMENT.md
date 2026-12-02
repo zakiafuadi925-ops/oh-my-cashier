@@ -21,7 +21,7 @@ Dokumen ini merangkum implementasi yang ada di repositori saat ini. Ini menjadi 
 | `src/domain/orders.ts` | Perubahan status order, alur KDS, meja, dan pembaruan split bill |
 | `src/utils/mobileStorage.ts` | Ekspor/impor JSON, snapshot lokal, validasi backup, jalur berbagi/unduh mobile |
 | `src/utils/license.ts` | Informasi lisensi lokal dan aktivasi |
-| `server/index.ts` | Login, sesi, membership outlet, dan API backup berbasis Express/MongoDB |
+| `server/index.ts` | Login, sesi, membership outlet, API katalog produk dan backup berbasis Express/MongoDB |
 | `src/components/POS/` | POS, pembayaran, pre-bill, varian, struk |
 | `src/components/Tables/` | Meja, pindah/gabung meja, split bill |
 | `src/components/Kitchen/` | KDS, tiket dapur, label cup |
