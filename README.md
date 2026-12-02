@@ -57,7 +57,7 @@ Panduan proyek:
 - [DEVELOPMENT.md](DEVELOPMENT.md): kontrak storage, panduan perubahan fitur dan prioritas teknis.
 - [CONTRIBUTING.md](CONTRIBUTING.md): alur kontribusi dan verifikasi.
 - [DEPLOYMENT.md](DEPLOYMENT.md): build web dan Android serta checklist rilis.
-- [BACKEND_API.md](BACKEND_API.md): kondisi API MongoDB, rancangan autentikasi user, dan tahapan REST/sinkronisasi.
+- [BACKEND_API.md](BACKEND_API.md): endpoint backend yang tersedia, autentikasi user, dan tahapan REST/sinkronisasi.
 - [CHANGELOG.md](CHANGELOG.md): catatan perubahan.
 - [AGENT.md](AGENT.md): instruksi untuk agen pengembangan.
 
@@ -69,4 +69,4 @@ Konfigurasi Capacitor menggunakan `dist/` sebagai `webDir` dan application ID `c
 
 ## Batasan penting
 
-UI tetap memakai `localStorage` untuk transaksi aktif. Pengaturan menyediakan transfer backup manual ke/dari API MongoDB per outlet; sinkronisasi otomatis belum tersedia. Lihat [DEPLOYMENT.md](DEPLOYMENT.md) untuk API, autentikasi, dan batasan konfigurasi.
+UI tetap memakai `localStorage` untuk transaksi aktif. Pengaturan menyediakan login owner/manager dan transfer backup manual ke/dari API MongoDB per outlet; sinkronisasi transaksi otomatis belum tersedia. Lihat [DEPLOYMENT.md](DEPLOYMENT.md) untuk konfigurasi bootstrap akun dan API.

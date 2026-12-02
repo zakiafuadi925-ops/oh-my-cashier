@@ -7,21 +7,22 @@ Dokumen ini membedakan kemampuan backend yang sudah tersedia dari rancangan untu
 - `server/index.ts` terhubung ke MongoDB dan menyimpan satu dokumen backup per `storeId` di `omc_store_backups`.
 - API yang tersedia hanya `GET` dan `PUT /api/v1/stores/:storeId/backup`, dengan pemeriksaan revision untuk mencegah overwrite bersamaan.
 - Transfer dilakukan manual dari Settings. POS tetap membaca dan menulis transaksi ke `localStorage`; belum ada REST resource untuk produk, order, stok, pelanggan, atau shift.
-- Server lokal yang bind ke loopback dapat berjalan tanpa token. Saat server dibuka ke jaringan lain, akses dilindungi satu `API_TOKEN` bersama.
-- Token bersama tidak mengidentifikasi user, tidak mengatur izin per outlet, dan tidak dapat dicabut untuk satu user saja. Ini bukan autentikasi akun dan tidak cukup untuk layanan multi-user publik.
+- Login user sekarang tersedia untuk akun owner pertama yang dibuat melalui `BOOTSTRAP_OWNER_*` pada startup awal.
+- Login menerbitkan bearer session acak 12 jam; hanya SHA-256 token digest yang disimpan di MongoDB. Logout mencabut sesi. Client menyimpan token di memori saja; reload aplikasi memerlukan login ulang.
+- Backup GET/PUT memeriksa membership outlet di server. Hanya role `owner` dan `manager` yang boleh membaca atau menulis snapshot karena snapshot berisi seluruh data outlet.
+- User invite, perubahan/reset password, refresh token, API domain transaksi, dan sinkronisasi otomatis belum tersedia. API remote tetap harus ditempatkan di balik HTTPS.
 
 ## Rancangan autentikasi yang disarankan
 
-Gunakan akun individual berbasis email dan kata sandi, dengan pembuatan akun melalui undangan. Jangan menyediakan registrasi publik atau akun default.
+Gunakan akun individual berbasis email dan kata sandi. Untuk bootstrap pertama, konfigurasi owner melalui environment server. Undangan user lain adalah langkah lanjutan; jangan menyediakan registrasi publik atau akun default.
 
-1. Owner membuat undangan untuk email dan peran di outlet tertentu. Undangan acak sekali pakai disimpan sebagai hash, memiliki masa berlaku, dan dikirim lewat kanal yang dikonfigurasi.
-2. User menerima undangan, menetapkan kata sandi, lalu login. Simpan kata sandi hanya sebagai hash Argon2id dengan salt unik; jangan pernah menyimpan atau mencatat kata sandi mentah.
-3. API mengembalikan access token berumur pendek (sekitar 10–15 menit) dan refresh token acak berumur lebih panjang (misalnya 30 hari). Simpan hanya hash refresh token di MongoDB, rotasi setiap refresh, dan cabut sesi di logout/perubahan kredensial.
-4. Web menyimpan refresh token dalam cookie `HttpOnly`, `Secure`, `SameSite` melalui origin HTTPS yang sama/reverse proxy; access token hanya di memori. Aplikasi Capacitor menyimpan refresh token memakai secure storage native, bukan `localStorage`.
-5. Setiap request API memverifikasi identitas user dan mengecek keanggotaan serta izin pada `storeId` yang diminta. Jangan mempercayai `storeId`, role, atau user id yang dikirim client tanpa pemeriksaan server.
-6. Login diberi rate limit, respons gagal tidak membocorkan apakah email terdaftar, dan reset kata sandi memakai token sekali pakai yang kedaluwarsa. Terapkan HTTPS untuk semua endpoint non-loopback.
+1. Owner pertama dibuat dari `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD`, dan `BOOTSTRAP_OWNER_STORE_ID`. Bootstrap hanya berjalan saat belum ada user; jangan mengirim secret ini ke frontend dan hapus password bootstrap setelah akun dibuat.
+2. Kata sandi di-hash dengan `scrypt` Node.js dan salt unik. Login memiliki rate limit per IP/email dan respons salah tidak membedakan email yang tidak ada dari password yang salah.
+3. Backend menerbitkan bearer session acak 12 jam dan menyimpan digest token di MongoDB. Client menaruh token di memori aplikasi; reload memerlukan login ulang. Logout mencabut token server-side.
+4. Setiap request outlet mengecek membership aktif dan role pada server. Jangan percaya `storeId`, role, atau user id yang dikirim client tanpa pemeriksaan server.
+5. Sebelum produksi, tambahkan undangan user, reset kredensial, pengelolaan sesi, rate limiting terdistribusi dan audit log. Terapkan HTTPS untuk semua endpoint non-loopback.
 
-> Aturan kata sandi mengikuti rekomendasi OWASP untuk hashing adaptif Argon2id. Pengelolaan token, akses endpoint, serta HTTPS mengikuti panduan OWASP REST dan Session Management. Untuk deployment produksi tanpa tim yang memelihara autentikasi, gunakan penyedia OIDC terkelola; backend tetap memetakan `sub` dari identitas terverifikasi ke membership outlet lokal.
+> `scrypt` dipakai sebagai primitive bawaan Node.js; jangan mengganti parameter tanpa evaluasi biaya dan kapasitas server. Pengelolaan token, akses endpoint, serta HTTPS mengikuti panduan OWASP REST dan Session Management. Untuk deployment produksi tanpa tim yang memelihara autentikasi, pertimbangkan penyedia OIDC terkelola.
 
 ### Koleksi MongoDB
 
@@ -29,8 +30,8 @@ Gunakan akun individual berbasis email dan kata sandi, dengan pembuatan akun mel
 | --- | --- | --- |
 | `omc_users` | Email ternormalisasi, `passwordHash`, status, waktu dibuat | Unique `{ emailLower: 1 }` |
 | `omc_store_memberships` | `userId`, `storeId`, role dan status | Unique `{ userId: 1, storeId: 1 }` |
-| `omc_auth_sessions` | `userId`, `refreshTokenHash`, masa berlaku, rotasi, dicabut | Unique token hash; indeks TTL untuk cleanup |
-| `omc_store_invites` | Email tujuan, `storeId`, role, token hash, masa berlaku/pemakaian | Unique token hash; indeks TTL untuk cleanup |
+| `omc_auth_sessions` | `userId`, `tokenHash`, masa berlaku, waktu pencabutan | Unique token hash; indeks TTL untuk cleanup |
+| `omc_store_invites` | Target user lanjutan: email, `storeId`, role, token hash, masa berlaku/pemakaian | Unique token hash; indeks TTL untuk cleanup |
 
 > TTL MongoDB hanya untuk pembersihan dokumen kedaluwarsa; API tetap harus menolak sesi/undangan berdasarkan `expiresAt` pada setiap pemakaian.
 
@@ -47,24 +48,24 @@ Mulai dari sedikit peran dengan izin yang diperiksa server. PIN supervisor yang 
 
 Semua resource outlet berada di bawah `/api/v1/stores/:storeId`. Semua endpoint non-publik memerlukan autentikasi dan otorisasi membership.
 
-| Method | Path | Tujuan |
-| --- | --- | --- |
-| `POST` | `/api/v1/auth/login` | Verifikasi kredensial dan mulai sesi |
-| `POST` | `/api/v1/auth/refresh` | Rotasi refresh token dan mengeluarkan access token baru |
-| `POST` | `/api/v1/auth/logout` | Cabut sesi saat ini |
-| `GET` | `/api/v1/auth/me` | Identitas user dan membership aktif |
-| `POST` | `/api/v1/stores/:storeId/invites` | Undang user; hanya owner/manager sesuai izin |
-| `GET` | `/api/v1/stores/:storeId/products` | Baca katalog outlet |
-| `GET`, `POST` | `/api/v1/stores/:storeId/orders` | Baca/buat order dengan idempotency key |
-| `GET`, `PUT` | `/api/v1/stores/:storeId/inventory` | Baca/perbarui stok dengan versi dokumen |
-| `GET`, `POST` | `/api/v1/stores/:storeId/shifts` | Baca/buka/tutup shift sesuai izin |
-| `GET`, `PUT` | `/api/v1/stores/:storeId/backup` | Pertahankan transfer backup manual selama migrasi |
+| Status | Method | Path | Tujuan |
+| --- | --- | --- | --- |
+| Tersedia | `POST` | `/api/v1/auth/login` | Verifikasi kredensial dan mulai sesi |
+| Rencana | `POST` | `/api/v1/auth/refresh` | Rotasi refresh token dan mengeluarkan access token baru |
+| Tersedia | `POST` | `/api/v1/auth/logout` | Cabut sesi saat ini |
+| Tersedia | `GET` | `/api/v1/auth/me` | Identitas user dan membership aktif |
+| Rencana | `POST` | `/api/v1/stores/:storeId/invites` | Undang user; hanya owner/manager sesuai izin |
+| Rencana | `GET` | `/api/v1/stores/:storeId/products` | Baca katalog outlet |
+| Rencana | `GET`, `POST` | `/api/v1/stores/:storeId/orders` | Baca/buat order dengan idempotency key |
+| Rencana | `GET`, `PUT` | `/api/v1/stores/:storeId/inventory` | Baca/perbarui stok dengan versi dokumen |
+| Rencana | `GET`, `POST` | `/api/v1/stores/:storeId/shifts` | Baca/buka/tutup shift sesuai izin |
+| Tersedia | `GET`, `PUT` | `/api/v1/stores/:storeId/backup` | Transfer backup manual, hanya owner/manager |
 
-> Endpoint ini adalah target desain, bukan daftar API yang saat ini sudah tersedia. Gunakan kode status konsisten: `401` tanpa sesi valid, `403` tanpa izin, `404` untuk resource yang tidak dapat diakses, `409` untuk versi/idempotency yang bentrok, `422` untuk payload valid secara JSON tetapi melanggar aturan domain.
+Endpoint yang tersedia diimplementasikan di `server/index.ts`. Untuk endpoint baru, gunakan kode status konsisten: `401` tanpa sesi valid, `403` tanpa izin, `404` untuk resource yang tidak dapat diakses, `409` untuk versi/idempotency yang bentrok, `422` untuk payload valid secara JSON tetapi melanggar aturan domain.
 
 ## Tahapan migrasi
 
-1. **Identitas dan akses:** model user, invite-only bootstrap owner, login/logout/refresh, membership, rate limit, audit kejadian keamanan, dan pengujian akses lintas outlet. Ganti shared token untuk penggunaan remote setelah migrasi client selesai.
+1. **Identitas dan akses:** bootstrap owner, login/logout, session revocation, membership, dan pemeriksaan role backup tersedia. Lanjutkan dengan undangan, reset password, pengelolaan sesi, rate limiting terdistribusi, audit keamanan, serta uji akses lintas outlet.
 2. **REST per domain:** tetapkan schema, ID global, validasi, izin dan revision untuk produk, pelanggan, bahan, order, shift, serta pengaturan. Order harus memakai idempotency key agar retry jaringan tidak menggandakan transaksi.
 3. **Offline-first sync:** tulis perubahan lokal ke outbox, kirim saat jaringan tersedia, rekonsiliasi server revision dan konflik, lalu tandai item tersinkron hanya setelah acknowledgement. Cache lokal tetap bisa dipakai saat offline.
 4. **Migrasi backup:** impor backup lama sebagai snapshot awal dengan preview, validasi, audit log dan rollback. Pertahankan ekspor/restore JSON.

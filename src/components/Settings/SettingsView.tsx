@@ -60,6 +60,7 @@ import {
   validateBackupJson,
 } from '../../utils/mobileStorage';
 import { LocalSnapshot } from '../../types';
+import { getApiSession, setApiSession as storeApiSession, type ApiSession } from '../../utils/apiSession';
 
 interface SettingsViewProps {
   settings: StoreSettings;
@@ -100,8 +101,8 @@ async function requestApi(
     throw new Error('Masukkan origin API saja tanpa path, query, atau fragment.');
   }
   const isLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(baseUrl.hostname);
-  if (token && baseUrl.protocol !== 'https:' && !isLoopback) {
-    throw new Error('Token hanya boleh dikirim melalui HTTPS untuk server non-lokal.');
+  if (baseUrl.protocol !== 'https:' && !isLoopback) {
+    throw new Error('Login dan request API ke server non-lokal hanya boleh melalui HTTPS.');
   }
 
   const headers = new Headers(init.headers);
@@ -147,7 +148,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [apiEndpoint, setApiEndpoint] = useState('http://127.0.0.1:3100');
   const [apiStoreId, setApiStoreId] = useState('outlet-utama');
-  const [apiToken, setApiToken] = useState('');
+  const [apiEmail, setApiEmail] = useState('');
+  const [apiPassword, setApiPassword] = useState('');
+  const [apiSession, setApiSessionState] = useState<ApiSession | null>(() => getApiSession());
   const [apiStatus, setApiStatus] = useState('Belum terhubung');
   const [isSyncing, setIsSyncing] = useState(false);
   const [remoteRevision, setRemoteRevision] = useState<number | null>(null);
@@ -179,12 +182,59 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return `/api/v1/stores/${encodeURIComponent(storeId)}/backup`;
   };
 
+  const handleApiLogin = async () => {
+    setIsSyncing(true);
+    setImportError(null);
+    try {
+      const result = await requestApi(apiEndpoint, '/api/v1/auth/login', '', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: apiEmail, password: apiPassword }),
+      });
+      if (!result.token || !result.user?.email || !Array.isArray(result.stores)) {
+        throw new Error('Respons login API tidak valid.');
+      }
+      const session = result as ApiSession;
+      storeApiSession(session);
+      setApiSessionState(session);
+      setApiPassword('');
+      if (session.stores.length > 0) setApiStoreId(session.stores[0].storeId);
+      setRemoteRevision(null);
+      setRemoteBackup(null);
+      setApiStatus(`Login sebagai ${session.user.email}`);
+      playSound('chime_ready');
+    } catch (error) {
+      setApiStatus('Login gagal');
+      setImportError(error instanceof Error ? error.message : 'Tidak dapat login ke API.');
+      playSound('beep');
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleApiLogout = async () => {
+    if (apiSession) {
+      try {
+        await requestApi(apiEndpoint, '/api/v1/auth/logout', apiSession.token, { method: 'POST' });
+      } catch {
+        // Clear the local session even when the server cannot be reached.
+      }
+    }
+    storeApiSession(null);
+    setApiSessionState(null);
+    setRemoteRevision(null);
+    setRemoteBackup(null);
+    setOverwriteApproved(false);
+    setApiStatus('Logout');
+  };
+
   const readRemoteBackup = async () => {
-    const health = await requestApi(apiEndpoint, '/healthz', apiToken);
+    if (!apiSession) throw new Error('Login terlebih dahulu untuk mengakses backup server.');
+    const health = await requestApi(apiEndpoint, '/healthz', '');
     if (health.status !== 'ok' || health.database !== 'connected') {
       throw new Error('Server API aktif tetapi database belum tersambung.');
     }
-    const result = await requestApi(apiEndpoint, getRemotePath(), apiToken);
+    const result = await requestApi(apiEndpoint, getRemotePath(), apiSession.token);
     if (!Number.isSafeInteger(result.revision) || result.revision < 0) {
       throw new Error('Respons revision dari server tidak valid.');
     }
@@ -250,7 +300,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setIsSyncing(true);
     setImportError(null);
     try {
-      const response = await requestApi(apiEndpoint, getRemotePath(), apiToken, {
+      if (!apiSession) throw new Error('Login terlebih dahulu untuk mengakses backup server.');
+      const response = await requestApi(apiEndpoint, getRemotePath(), apiSession.token, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1081,7 +1132,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <div>
                     <h4 className="text-xs font-bold text-slate-100 font-mono">Backup Server MongoDB</h4>
                     <span className="text-[10px] text-slate-400 block font-mono">
-                      Token hanya disimpan di memori halaman selama Settings terbuka.
+                      Sesi akun hanya disimpan di memori aplikasi dan berakhir setelah 12 jam.
                     </span>
                   </div>
                 </div>
@@ -1090,13 +1141,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs">
                 <div>
                   <label className="block text-[10px] text-slate-400 font-mono mb-1">URL API (origin)</label>
                   <input
                     type="url"
                     value={apiEndpoint}
                     onChange={(event) => {
+                      void handleApiLogout();
                       setApiEndpoint(event.target.value);
                       setRemoteRevision(null);
                       setRemoteBackup(null);
@@ -1107,44 +1159,77 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
                   />
                 </div>
-                <div>
-                  <label className="block text-[10px] text-slate-400 font-mono mb-1">ID Outlet</label>
+                {!apiSession && <div>
+                  <label className="block text-[10px] text-slate-400 font-mono mb-1">Email akun</label>
                   <input
-                    type="text"
+                    type="email"
+                    value={apiEmail}
+                    onChange={(event) => setApiEmail(event.target.value)}
+                    autoComplete="username"
+                    placeholder="owner@toko.id"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>}
+                {!apiSession && <div>
+                  <label className="block text-[10px] text-slate-400 font-mono mb-1">Kata sandi</label>
+                  <input
+                    type="password"
+                    value={apiPassword}
+                    onChange={(event) => setApiPassword(event.target.value)}
+                    autoComplete="current-password"
+                    placeholder="Kata sandi akun"
+                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
+                  />
+                </div>}
+                {apiSession && <div>
+                  <label className="block text-[10px] text-slate-400 font-mono mb-1">Outlet yang diakses</label>
+                  <select
                     value={apiStoreId}
                     onChange={(event) => {
                       setApiStoreId(event.target.value);
                       setRemoteRevision(null);
                       setRemoteBackup(null);
-                      setApiStatus('Belum terhubung');
+                      setOverwriteApproved(false);
+                      setApiStatus(`Login sebagai ${apiSession.user.email}`);
                     }}
-                    maxLength={64}
-                    placeholder="outlet-utama"
                     className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[10px] text-slate-400 font-mono mb-1">API Token (opsional localhost)</label>
-                  <input
-                    type="password"
-                    value={apiToken}
-                    onChange={(event) => {
-                      setApiToken(event.target.value);
-                      setRemoteRevision(null);
-                      setRemoteBackup(null);
-                      setApiStatus('Belum terhubung');
-                    }}
-                    autoComplete="off"
-                    spellCheck={false}
-                    placeholder="Diperlukan untuk server jaringan"
-                    className="w-full px-3 py-2 bg-slate-900 border border-slate-700 text-slate-100 rounded-lg outline-none focus:border-cyan-500 font-mono"
-                  />
-                </div>
+                    disabled={apiSession.stores.length === 0}
+                  >
+                    {apiSession.stores.map((store) => (
+                      <option key={store.storeId} value={store.storeId}>
+                        {store.storeId} ({store.role})
+                      </option>
+                    ))}
+                  </select>
+                  {apiSession.stores.length === 0 && <span className="text-[10px] text-amber-300">Akun belum memiliki akses outlet.</span>}
+                </div>}
               </div>
 
               <p className="text-[10px] text-amber-300/90 font-mono">
-                Backup server menyimpan seluruh data outlet. Gunakan HTTPS untuk server jarak jauh dan lindungi token.
+                Backup server memuat data operasional outlet. Gunakan HTTPS untuk server jarak jauh. Muat ulang aplikasi akan mengharuskan login lagi.
               </p>
+
+              <div className="flex flex-col sm:flex-row gap-2">
+                {!apiSession ? (
+                  <button
+                    type="button"
+                    onClick={handleApiLogin}
+                    disabled={isSyncing || !apiEmail.trim() || !apiPassword}
+                    className="py-2 px-3 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs font-mono"
+                  >
+                    {isSyncing ? 'Login…' : 'Login ke API'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleApiLogout}
+                    disabled={isSyncing}
+                    className="py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-100 font-bold rounded-lg text-xs border border-slate-700 font-mono"
+                  >
+                    Logout {apiSession.user.email}
+                  </button>
+                )}
+              </div>
 
               {remoteBackup !== null && (
                 <label className="flex items-start gap-2 p-2 rounded-lg border border-amber-500/30 bg-amber-500/5 text-[11px] text-amber-200 font-mono">
@@ -1162,7 +1247,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={handleCheckApi}
-                  disabled={isSyncing}
+                  disabled={isSyncing || !apiSession || !['owner', 'manager'].includes(apiSession.stores.find((store) => store.storeId === apiStoreId)?.role || '')}
                   className="flex-1 py-2 px-3 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-slate-100 font-bold rounded-lg text-xs border border-slate-700 font-mono"
                 >
                   {isSyncing ? 'Menghubungkan…' : 'Cek Koneksi & Revision'}
@@ -1170,7 +1255,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={handleLoadApiBackup}
-                  disabled={isSyncing}
+                  disabled={isSyncing || !apiSession || !['owner', 'manager'].includes(apiSession.stores.find((store) => store.storeId === apiStoreId)?.role || '')}
                   className="flex-1 py-2 px-3 bg-cyan-950/60 hover:bg-cyan-900/70 disabled:opacity-50 text-cyan-200 font-bold rounded-lg text-xs border border-cyan-500/30 font-mono"
                 >
                   Muat Backup Server
@@ -1178,7 +1263,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveApiBackup}
-                  disabled={isSyncing || remoteRevision === null || (!!remoteBackup && !overwriteApproved)}
+                  disabled={isSyncing || !apiSession || !['owner', 'manager'].includes(apiSession.stores.find((store) => store.storeId === apiStoreId)?.role || '') || remoteRevision === null || (!!remoteBackup && !overwriteApproved)}
                   className="flex-1 py-2 px-3 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-lg text-xs font-mono"
                 >
                   Simpan Backup Perangkat

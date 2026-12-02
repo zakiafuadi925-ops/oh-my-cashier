@@ -78,28 +78,27 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
       {/* Header */}
       <div className="p-4 bg-slate-950 border-b border-slate-800 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2">
-            <span className="text-emerald-400 font-bold font-mono">➜</span>
-            <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2 font-mono">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
               <Clock className="w-5 h-5 text-orange-500" />
-              <span>shift@cashier // Manajemen Shift</span>
+              <span>Manajemen Shift</span>
             </h2>
             <span
-              className={`text-xs px-2.5 py-0.5 rounded font-mono font-bold tracking-wider ${
+              className={`text-xs px-2.5 py-0.5 rounded font-semibold ${
                 shift.status === 'Open'
                   ? 'bg-emerald-950 text-emerald-300 border border-emerald-800'
                   : 'bg-slate-800 text-slate-400 border border-slate-700'
               }`}
             >
-              git:({shift.status === 'Open' ? 'shift:open ✔' : 'shift:closed ✗'})
+              {shift.status === 'Open' ? 'Shift Aktif' : 'Shift Ditutup'}
             </span>
           </div>
-          <p className="text-xs text-slate-400 font-mono mt-0.5">
-            ~/.oh-my-cashier/shift-drawer • Rekonsiliasi uang kas di laci kasir, kas masuk & keluar operasional.
+          <p className="text-xs text-slate-400 mt-0.5">
+            Rekonsiliasi kas serta pencatatan kas masuk dan keluar.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
           {shift.status === 'Open' ? (
             <>
               <button
@@ -107,7 +106,7 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
                   setEntryType('Kas Masuk');
                   setEntryModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 text-emerald-400 hover:bg-slate-800 border border-emerald-800/60 rounded-xl text-xs font-bold transition-colors font-mono cursor-pointer"
+                className="flex flex-1 min-w-[110px] sm:flex-none justify-center items-center gap-1.5 px-3 py-2 bg-slate-900 text-emerald-400 hover:bg-slate-800 border border-emerald-800/60 rounded-xl text-xs font-bold transition-colors font-mono cursor-pointer"
               >
                 <ArrowDownRight className="w-4 h-4 text-emerald-400" />
                 <span>+ Kas Masuk</span>
@@ -118,7 +117,7 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
                   setEntryType('Kas Keluar');
                   setEntryModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-3 py-2 bg-slate-900 text-amber-400 hover:bg-slate-800 border border-amber-800/60 rounded-xl text-xs font-bold transition-colors font-mono cursor-pointer"
+                className="flex flex-1 min-w-[110px] sm:flex-none justify-center items-center gap-1.5 px-3 py-2 bg-slate-900 text-amber-400 hover:bg-slate-800 border border-amber-800/60 rounded-xl text-xs font-bold transition-colors font-mono cursor-pointer"
               >
                 <ArrowUpRight className="w-4 h-4 text-amber-400" />
                 <span>- Kas Keluar</span>
@@ -129,7 +128,7 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
                   setActualCashCounted(shift.expectedCash);
                   setIsCloseModalOpen(true);
                 }}
-                className="flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors font-mono cursor-pointer"
+                className="flex flex-1 min-w-[110px] sm:flex-none justify-center items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold shadow-sm transition-colors font-mono cursor-pointer"
               >
                 <CheckCircle className="w-4 h-4" />
                 <span>Tutup Shift</span>
@@ -138,7 +137,7 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
           ) : (
             <button
               onClick={() => setIsNewShiftModalOpen(true)}
-              className="flex items-center gap-1.5 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-sm transition-colors font-mono cursor-pointer"
+              className="flex flex-1 sm:flex-none justify-center items-center gap-1.5 px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-xl text-xs font-bold shadow-sm transition-colors font-mono cursor-pointer"
             >
               <UserCheck className="w-4 h-4" />
               <span>Buka Shift Baru</span>
@@ -156,7 +155,7 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
             </div>
             <div>
               <span className="text-[11px] text-slate-400 uppercase tracking-wider font-mono font-bold flex items-center gap-1">
-                <span className="text-emerald-400">➜</span> Kasir Bertugas
+                Kasir Bertugas
               </span>
               <h3 className="text-base font-black text-slate-100 font-mono">{shift.cashierName}</h3>
               <p className="text-xs text-slate-400 font-mono">
@@ -186,7 +185,7 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
             <div className="text-base sm:text-xl font-mono font-black text-slate-100 truncate">
               {formatRupiah(shift.cashSales)}
             </div>
-            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Penerimaan cash</p>
+            <p className="text-[10px] sm:text-[11px] text-slate-400 truncate">Penerimaan tunai</p>
           </div>
 
           <div className="bg-slate-800 p-3 sm:p-4 rounded-2xl border border-slate-700 shadow-sm space-y-1">
@@ -223,26 +222,25 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
           </div>
         </div>
 
-        {/* Expected Cash in Drawer banner - Oh My Zsh Obsidian Dark */}
+        {/* Perkiraan kas di laci */}
         <div className="bg-slate-950 p-5 rounded-2xl text-white border border-slate-800 shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4 font-mono">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-emerald-400 font-bold">➜</span>
               <span className="text-xs font-bold uppercase tracking-wider text-orange-400">
-                Total Uang Kas Seharusnya di Laci (Expected Cash)
+                Perkiraan Kas di Laci
               </span>
             </div>
             <div className="text-3xl font-mono font-black tracking-tight mt-1 text-emerald-400">
               {formatRupiah(shift.expectedCash)}
             </div>
             <p className="text-xs text-slate-400 mt-1 font-sans">
-              Rumus: Modal Awal ({formatRupiah(shift.initialCash)}) + Tunai ({formatRupiah(shift.cashSales)}) + Masuk ({formatRupiah(shift.cashIn)}) - Keluar ({formatRupiah(shift.cashOut)})
+              Perhitungan: Modal awal ({formatRupiah(shift.initialCash)}) + penjualan tunai ({formatRupiah(shift.cashSales)}) + kas masuk ({formatRupiah(shift.cashIn)}) - kas keluar ({formatRupiah(shift.cashOut)})
             </p>
           </div>
 
           {shift.status === 'Closed' && shift.actualCash !== undefined && (
             <div className="bg-slate-900 p-3.5 rounded-xl border border-slate-800 text-right">
-              <span className="text-xs text-slate-400 block font-mono">Fisik Kas Dihitung:</span>
+              <span className="text-xs text-slate-400 block font-mono">Kas Fisik Terhitung:</span>
               <span className="text-xl font-mono font-bold block text-white">{formatRupiah(shift.actualCash)}</span>
               <span
                 className={`text-xs font-bold px-2 py-0.5 rounded inline-block mt-1 font-mono ${
@@ -268,7 +266,7 @@ export const ShiftManagement: React.FC<ShiftManagementProps> = ({
           <div className="p-4 border-b border-slate-700 bg-slate-950 flex items-center justify-between">
             <h4 className="font-bold text-slate-100 text-sm flex items-center gap-2">
               <FileText className="w-4 h-4 text-emerald-400" />
-              <span>Log Mutasi Kas Masuk & Kas Keluar Shift Ini</span>
+              <span>Riwayat Kas Masuk & Keluar</span>
             </h4>
             <span className="text-xs text-slate-400 font-mono">{shift.entries.length} catatan</span>
           </div>

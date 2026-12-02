@@ -81,17 +81,18 @@ Fondasi aktual:
 ## Tahap 4 — Sinkronisasi multi-perangkat (eksplorasi setelah tahap sebelumnya)
 
 - [x] Sediakan API backend awal untuk menyimpan dan mengambil backup outlet di MongoDB dengan revision check.
-- [x] Tambahkan transfer backup manual dari UI, preview restore server, input token sementara, dan konfirmasi saat overwrite.
+- [x] Tambahkan transfer backup manual dari UI, preview restore server, login user, pemilihan outlet, dan konfirmasi saat overwrite.
 
-Kondisi API saat ini: hanya transfer snapshot backup manual melalui MongoDB. Akses remote memakai satu `API_TOKEN` bersama, tidak ada identitas user atau izin outlet, dan belum ada REST resource transaksi. Rancangan target autentikasi dan endpoint dicatat di [BACKEND_API.md](BACKEND_API.md).
+Kondisi API saat ini: hanya data backup yang ditransfer manual melalui MongoDB; order dan data POS lain belum memakai REST resource. Bootstrap owner, sesi login, membership, dan role untuk backup sudah ada. Rincian implementasi dan batasan ada di [BACKEND_API.md](BACKEND_API.md).
 
 #### 4.1 Identitas dan akses outlet
 
 - [ ] Tentukan kebutuhan bisnis: akun, jumlah outlet/perangkat, siapa yang boleh mengakses data, dan data apa yang dibagi.
-- [ ] Terapkan akun user berbasis undangan, login/logout/refresh, sesi yang dapat dicabut, dan reset kredensial.
-- [ ] Tambahkan membership user-outlet dan otorisasi per request dengan peran owner, manager, cashier, dan viewer.
-- [ ] Hentikan penggunaan `API_TOKEN` bersama untuk endpoint remote setelah client bermigrasi ke sesi user.
-- [ ] Terapkan HTTPS, rate limit login, audit log keamanan, secret management, dan kebijakan retensi data.
+- [x] Bootstrap owner dari environment server, login/logout dengan sesi yang dapat dicabut, dan membership user-outlet.
+- [x] Terapkan pemeriksaan role di backup API; hanya owner/manager dapat membaca atau menulis snapshot penuh.
+- [ ] Tambahkan undangan user, perubahan/reset kata sandi, dan pengelolaan sesi.
+- [x] Hapus autentikasi `API_TOKEN` bersama dari backend dan UI Settings.
+- [ ] Siapkan HTTPS produksi, rate limit login terdistribusi, audit log keamanan, secret management, dan kebijakan retensi data.
 
 #### 4.2 REST data dan sinkronisasi offline-first
 

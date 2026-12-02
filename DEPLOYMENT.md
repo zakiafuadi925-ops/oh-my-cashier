@@ -25,16 +25,19 @@ Endpoint yang tersedia:
 
 | Method | Path | Fungsi |
 | --- | --- | --- |
+| `POST` | `/api/v1/auth/login` | Login dengan email/kata sandi; mengembalikan sesi 12 jam dan daftar outlet |
+| `GET` | `/api/v1/auth/me` | Membaca identitas dan membership dari sesi aktif |
+| `POST` | `/api/v1/auth/logout` | Mencabut sesi aktif |
 | `GET` | `/api/v1/stores/:storeId/backup` | Membaca backup dan revision; outlet baru mengembalikan `backup: null`, `revision: 0` |
 | `PUT` | `/api/v1/stores/:storeId/backup` | Menyimpan backup tervalidasi; body berisi `{ "expectedRevision": 0, "backup": { ... } }` |
 
-Setiap save harus menyertakan revision yang didapat dari GET. Server menaikkan revision saat berhasil dan mengembalikan `409` jika ada perubahan bersamaan. `storeId` hanya menerima huruf, angka, `_` dan `-`.
+Owner pertama dibuat hanya ketika database belum memiliki user. Atur `BOOTSTRAP_OWNER_EMAIL`, `BOOTSTRAP_OWNER_PASSWORD` (minimal 12 karakter), dan `BOOTSTRAP_OWNER_STORE_ID` pada environment server saat startup pertama. Hapus password bootstrap dari environment setelah owner dibuat. Jangan taruh kredensial bootstrap di frontend atau commit ke Git. User tambahan belum dapat dibuat lewat UI/API.
 
-Untuk akses jaringan selain localhost, mekanisme yang ada meminta `API_HOST=0.0.0.0`, `API_TOKEN` acak minimal 32 karakter, dan `API_CORS_ORIGINS` berisi origin aplikasi yang tepat. Request mengirim `Authorization: Bearer <API_TOKEN>`; UI hanya menyimpan token di memori halaman. Token ini adalah kredensial bersama, bukan akun user: token tidak memberi identitas, membership outlet, role, atau pencabutan per pengguna. Perlakukan sebagai mekanisme sementara untuk jaringan yang dikendalikan; jangan buka endpoint ini sebagai layanan multi-user publik. Rancangan autentikasi user dan migrasi API ada di [BACKEND_API.md](BACKEND_API.md).
+Login menghasilkan bearer token acak yang berlaku 12 jam; server menyimpan digest token dan mendukung pencabutan lewat logout. UI menyimpan token hanya di memori aplikasi, sehingga refresh halaman mengharuskan login kembali. Backup hanya dapat dibaca/ditulis oleh anggota dengan role `owner` atau `manager`; server memeriksa membership untuk setiap request. Setiap save harus menyertakan revision dari GET. Server menaikkan revision saat berhasil dan mengembalikan `409` jika ada perubahan bersamaan. `storeId` hanya menerima huruf, angka, `_` dan `-`.
 
-Jika API dipakai pada jaringan, tempatkan di balik reverse proxy HTTPS dan batasi akses jaringan serta hak user MongoDB ke database yang diperlukan. Backup dapat berisi PIN supervisor dan data pelanggan, jadi batasi pembaca database dan log. Jangan menaruh URI/token MongoDB di variabel `VITE_*` atau source frontend.
+Untuk akses remote, set `API_HOST=0.0.0.0` dan `API_CORS_ORIGINS` ke origin aplikasi yang tepat, lalu tempatkan server di balik reverse proxy HTTPS. Batasi akses jaringan serta hak user MongoDB ke database yang diperlukan. Backup dapat berisi PIN supervisor dan data pelanggan, jadi batasi pembaca database dan log. Jangan menaruh URI MongoDB atau kredensial bootstrap di variabel `VITE_*` atau source frontend.
 
-UI dapat memeriksa koneksi/revision, memuat backup server melalui preview restore, dan mengunggah backup perangkat dengan konfirmasi overwrite. Ini sinkronisasi manual backup; data transaksi aktif tetap memakai `localStorage`. Autentikasi user dan sinkronisasi otomatis belum diimplementasikan; lihat [BACKEND_API.md](BACKEND_API.md) untuk rancangan dan tahapan migrasinya.
+UI dapat login, memilih outlet yang menjadi membership user, memeriksa koneksi/revision, memuat backup server melalui preview restore, dan mengunggah backup perangkat dengan konfirmasi overwrite. Ini sinkronisasi manual backup; data transaksi aktif tetap memakai `localStorage`. Undangan user, refresh sesi, REST API domain, dan sinkronisasi otomatis belum diimplementasikan; lihat [BACKEND_API.md](BACKEND_API.md) untuk batasan dan tahapan berikutnya.
 
 ## Build web
 

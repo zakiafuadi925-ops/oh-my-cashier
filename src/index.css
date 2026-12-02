@@ -131,6 +131,14 @@ html.theme-cyberpunk .ring-orange-500\/40 {
 }
 
 /* Custom modern dark scrollbars */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

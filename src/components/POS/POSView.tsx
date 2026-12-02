@@ -548,30 +548,39 @@ export const POSView: React.FC<POSViewProps> = ({
           )}
 
           {/* Mobile Segmented View Switcher (< 768px) */}
-          <div className="flex md:hidden items-center bg-slate-900 p-1 rounded-xl gap-1 border border-slate-800">
+          <div
+            role="group"
+            aria-label="Tampilan kasir"
+            className="grid grid-cols-2 md:hidden items-center bg-slate-900 p-1 rounded-xl gap-1 border border-slate-800"
+          >
             <button
               type="button"
+              aria-pressed={!isMobileCartOpen}
               onClick={() => setIsMobileCartOpen(false)}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all min-h-[44px] flex items-center justify-center gap-1.5 ${
+              className={`py-2.5 px-3 text-xs font-bold rounded-lg transition-colors min-h-[44px] flex items-center justify-center gap-2 touch-manipulation ${
                 !isMobileCartOpen
-                  ? 'bg-orange-500 text-white shadow-2xs font-extrabold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-orange-500 text-white shadow-sm'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
               }`}
             >
-              <Coffee className="w-4 h-4 text-orange-200" />
-              <span>Menu Katalog</span>
+              <Coffee className={`w-4 h-4 shrink-0 ${!isMobileCartOpen ? 'text-orange-100' : 'text-slate-500'}`} />
+              <span>Menu</span>
             </button>
             <button
               type="button"
+              aria-pressed={isMobileCartOpen}
               onClick={() => setIsMobileCartOpen(true)}
-              className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all min-h-[44px] flex items-center justify-center gap-1.5 ${
+              className={`py-2.5 px-3 text-xs font-bold rounded-lg transition-colors min-h-[44px] flex items-center justify-center gap-2 touch-manipulation ${
                 isMobileCartOpen
-                  ? 'bg-orange-500 text-white shadow-2xs font-extrabold'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-orange-500 text-white shadow-sm'
+                  : 'text-slate-400 hover:bg-slate-800 hover:text-slate-200'
               }`}
             >
-              <ShoppingCart className="w-4 h-4 text-orange-200" />
-              <span>Keranjang ({cart.reduce((s, i) => s + i.quantity, 0)})</span>
+              <ShoppingCart className={`w-4 h-4 shrink-0 ${isMobileCartOpen ? 'text-orange-100' : 'text-slate-500'}`} />
+              <span>Keranjang</span>
+              <span className={`min-w-5 h-5 px-1 rounded-full text-[10px] font-mono flex items-center justify-center tabular-nums ${isMobileCartOpen ? 'bg-orange-950/40 text-orange-50' : 'bg-slate-800 text-slate-300'}`}>
+                {cart.reduce((s, i) => s + i.quantity, 0)}
+              </span>
             </button>
           </div>
 
@@ -643,7 +652,11 @@ export const POSView: React.FC<POSViewProps> = ({
           )}
 
           {/* Category Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+          <div
+            role="group"
+            aria-label="Filter kategori produk"
+            className="-mx-3 px-3 sm:mx-0 sm:px-0 flex items-center gap-1.5 overflow-x-auto overscroll-x-contain touch-pan-x snap-x snap-proximity pb-1 no-scrollbar"
+          >
             {categories.map((cat) => {
               const isSelected = selectedCategory === cat;
               const count =
@@ -653,8 +666,10 @@ export const POSView: React.FC<POSViewProps> = ({
               return (
                 <button
                   key={cat}
+                  type="button"
+                  aria-pressed={isSelected}
                   onClick={() => setSelectedCategory(cat)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition-all flex items-center gap-1.5 ${
+                  className={`min-h-10 px-3 rounded-full text-xs font-semibold shrink-0 snap-start transition-colors flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 ${
                     isSelected
                       ? 'bg-orange-500 text-white shadow-xs font-bold'
                       : 'bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700/60 hover:text-white'

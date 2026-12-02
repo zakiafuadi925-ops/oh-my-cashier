@@ -31,14 +31,14 @@ export const Header: React.FC<HeaderProps> = ({
   }, []);
 
   return (
-    <header className="bg-slate-950 text-slate-100 border-b border-slate-800 px-3 sm:px-4 py-2 sm:py-2.5 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] flex items-center justify-between sticky top-0 z-30 shadow-md">
+    <header className="w-full min-w-0 bg-slate-950 text-slate-100 border-b border-slate-800 px-3 sm:px-4 py-2 sm:py-2.5 pt-[calc(0.5rem+env(safe-area-inset-top,0px))] flex items-center justify-between gap-2 sticky top-0 z-30 shadow-md">
       {/* Brand & Outlet info */}
-      <div className="flex items-center space-x-2 sm:space-x-3">
+      <div className="flex items-center space-x-1.5 sm:space-x-3 min-w-0 flex-1">
         {onToggleMobileMenu && (
           <button
             type="button"
             onClick={onToggleMobileMenu}
-            className="md:hidden p-2 -ml-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors"
+            className="md:hidden p-2 -ml-1 text-slate-300 hover:text-white hover:bg-slate-800 rounded-xl min-h-[44px] min-w-[44px] shrink-0 flex items-center justify-center transition-colors"
             title="Buka Menu Navigasi"
           >
             <Menu className="w-5 h-5" />
@@ -52,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500/90 inline-block shadow-xs" />
         </div>
 
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
           <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-slate-900 border border-slate-700/60 overflow-hidden shadow-xs shrink-0 flex items-center justify-center ring-1 ring-orange-500/40">
             <img
               src="/logo.png"
@@ -63,14 +63,14 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1 sm:gap-2 min-w-0">
               {/* Oh My Zsh prompt arrow ➜ and directory ~ */}
               <div className="flex items-center font-mono font-bold text-xs sm:text-sm select-none">
                 <span className="text-emerald-400 mr-1 font-black">➜</span>
                 <span className="text-cyan-400 mr-1.5 font-semibold hidden xs:inline">~</span>
               </div>
-              <span className="font-bold text-slate-50 tracking-tight text-xs sm:text-sm md:text-base truncate max-w-[120px] xs:max-w-[170px] sm:max-w-none">
+              <span className="font-bold text-slate-50 tracking-tight text-xs sm:text-sm md:text-base truncate min-w-0 flex-1 max-w-[120px] xs:max-w-[170px] sm:max-w-none">
                 {settings.storeName}
               </span>
 
@@ -97,16 +97,16 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
               )}
             </div>
-            <p className="text-[10px] sm:text-xs text-slate-400 font-mono flex items-center gap-1.5 truncate max-w-[140px] xs:max-w-[180px] sm:max-w-none">
-              <span className="text-slate-500">branch:</span>
-              <span className="text-slate-300 font-medium truncate">{settings.branchName}</span>
+            <p className="text-[10px] sm:text-xs text-slate-400 font-mono flex items-center gap-1.5 min-w-0 w-full max-w-[140px] xs:max-w-[180px] sm:max-w-none">
+              <span className="text-slate-500 shrink-0">branch:</span>
+              <span className="text-slate-300 font-medium truncate min-w-0">{settings.branchName}</span>
             </p>
           </div>
         </div>
       </div>
 
       {/* Center - Live Clock (Oh My Zsh terminal prompt style) */}
-      <div className="hidden md:flex items-center gap-2 text-xs font-mono font-medium text-slate-300 bg-slate-900/90 px-3.5 py-1.5 rounded-lg border border-slate-800 shadow-inner">
+      <div className="hidden lg:flex items-center gap-2 text-xs font-mono font-medium text-slate-300 bg-slate-900/90 px-3.5 py-1.5 rounded-lg border border-slate-800 shadow-inner shrink-0">
         <span className="text-orange-500 font-bold">zsh:</span>
         <Clock className="w-3.5 h-3.5 text-cyan-400 animate-pulse" />
         <span className="text-slate-400">
@@ -127,7 +127,7 @@ export const Header: React.FC<HeaderProps> = ({
       </div>
 
       {/* Right - Shift info, Theme switcher & quick status */}
-      <div className="flex items-center gap-2 sm:gap-3">
+      <div className="flex items-center gap-1 sm:gap-3 shrink-0">
         {/* Cyberpunk / Slate Theme Switcher Button (Desktop & Tablet; on Mobile it is in Sidebar) */}
         {onToggleTheme && (
           <button
@@ -170,13 +170,14 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         <button
+          type="button"
           onClick={onOpenShiftTab}
-          className="flex items-center gap-1.5 text-xs font-mono bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-slate-700/80 transition-all min-h-[36px] sm:min-h-[40px] shrink-0 shadow-sm active:scale-95"
+          className="flex items-center gap-1 sm:gap-1.5 text-xs font-mono bg-slate-900 hover:bg-slate-800 text-slate-200 hover:text-white px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg border border-slate-700/80 transition-all min-h-[40px] sm:min-h-[40px] shrink-0 shadow-sm active:scale-95"
           title="Klik untuk melihat detail shift kasir"
         >
           <span className="text-orange-400 font-bold">➜</span>
           <UserCheck className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-          <span className="font-bold text-[11px] sm:text-xs truncate max-w-[70px] xs:max-w-none text-slate-100">
+          <span className="font-bold text-[11px] sm:text-xs truncate max-w-[52px] sm:max-w-[120px] text-slate-100">
             {activeShift.cashierName.split(' ')[0]}
           </span>
           <span className="text-[10px] text-slate-500 hidden sm:inline">[open]</span>

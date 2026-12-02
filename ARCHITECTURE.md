@@ -72,6 +72,6 @@ Detail invarian dan edge case ada di [DEVELOPMENT.md](DEVELOPMENT.md).
 
 - State utama dan orkestrasi masih terkonsentrasi di `App.tsx`.
 - `localStorage` bersifat sinkron, per-origin/perangkat dan berkuota; bukan basis data multi-user.
-- Backend API memakai token statis untuk deployment jaringan dan belum memiliki akun/peran pengguna. Sinkronisasi otomatis dan kontrol akses multi-outlet belum tersedia.
+- Backend menyediakan bootstrap owner, login/logout, membership outlet dan pemeriksaan role untuk transfer backup manual. API domain transaksi dan sinkronisasi otomatis belum tersedia.
 - Schema runtime membantu validasi, tetapi jalur gagal-validasi saat ini dapat meneruskan data mentah; lihat analisis di [DEVELOPMENT.md](DEVELOPMENT.md).
 

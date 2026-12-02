@@ -10,7 +10,6 @@ const mongoUri = process.env.MONGODB_URI?.trim();
 const mongoDatabase = process.env.MONGODB_DB?.trim();
 const host = process.env.API_HOST?.trim() || '127.0.0.1';
 const port = Number(process.env.API_PORT || 3100);
-const apiToken = process.env.API_TOKEN || '';
 const allowedOrigins = (process.env.API_CORS_ORIGINS || 'http://localhost:3000,http://127.0.0.1:3000,https://localhost,capacitor://localhost')
   .split(',')
   .map((origin) => origin.trim())
@@ -23,11 +22,6 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error('API_PORT harus berupa port TCP yang valid.');
 }
 
-const isLoopbackHost = ['127.0.0.1', '::1', 'localhost'].includes(host);
-if (!isLoopbackHost && apiToken.length < 32) {
-  throw new Error('API_TOKEN minimal 32 karakter wajib diatur jika API_HOST bukan localhost.');
-}
-
 interface StoredBackup {
   storeId: string;
   revision: number;
@@ -35,31 +29,230 @@ interface StoredBackup {
   backup: unknown;
 }
 
+type UserRole = 'owner' | 'manager' | 'cashier' | 'viewer';
+
+interface StoredUser {
+  id: string;
+  email: string;
+  emailLower: string;
+  passwordHash: string;
+  status: 'active' | 'disabled';
+  createdAt: string;
+  bootstrapPending?: boolean;
+}
+
+interface StoreMembership {
+  userId: string;
+  storeId: string;
+  role: UserRole;
+  status: 'active' | 'disabled';
+}
+
+interface StoredSession {
+  id: string;
+  userId: string;
+  tokenHash: string;
+  createdAt: string;
+  expiresAt: Date;
+  revokedAt: string | null;
+}
+
+interface AuthContext {
+  userId: string;
+  email: string;
+  sessionId: string;
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      auth?: AuthContext;
+    }
+  }
+}
+
 const client = new MongoClient(mongoUri, {
   maxPoolSize: 10,
   serverSelectionTimeoutMS: 10000,
 });
 let backups: Collection<StoredBackup>;
+let users: Collection<StoredUser>;
+let memberships: Collection<StoreMembership>;
+let sessions: Collection<StoredSession>;
+let dummyPasswordHash = '';
 
-function authenticate(req: Request, res: Response, next: NextFunction) {
-  if (!apiToken && isLoopbackHost) {
-    next();
+const SESSION_LIFETIME_MS = 12 * 60 * 60 * 1000;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_IP_ATTEMPTS = 120;
+const LOGIN_MAX_ACCOUNT_ATTEMPTS = 10;
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function derivePassword(password: string, salt: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(password, salt, 64, {
+      N: 32768,
+      r: 8,
+      p: 1,
+      maxmem: 64 * 1024 * 1024,
+    }, (error, derivedKey) => {
+      if (error) reject(error);
+      else resolve(derivedKey);
+    });
+  });
+}
+
+async function hashPassword(password: string): Promise<string> {
+  const salt = crypto.randomBytes(16);
+  const derived = await derivePassword(password, salt);
+  return `scrypt$32768$8$1$${salt.toString('hex')}$${derived.toString('hex')}`;
+}
+
+async function verifyPassword(password: string, encoded: string): Promise<boolean> {
+  const parts = encoded.split('$');
+  if (parts.length !== 6 || parts[0] !== 'scrypt' || parts[1] !== '32768' || parts[2] !== '8' || parts[3] !== '1') {
+    return false;
+  }
+  if (!/^[a-f0-9]{32}$/.test(parts[4]) || !/^[a-f0-9]{128}$/.test(parts[5])) return false;
+  const expected = Buffer.from(parts[5], 'hex');
+  const actual = await derivePassword(password, Buffer.from(parts[4], 'hex'));
+  return crypto.timingSafeEqual(actual, expected);
+}
+
+function tokenDigest(token: string): string {
+  return crypto.createHash('sha256').update(token).digest('hex');
+}
+
+function consumeLoginAttempt(key: string, maxAttempts: number): { allowed: boolean; retryAfterSeconds: number } {
+  const now = Date.now();
+  if (loginAttempts.size > 5000) {
+    for (const [attemptKey, attempt] of loginAttempts) {
+      if (attempt.resetAt <= now) loginAttempts.delete(attemptKey);
+      if (loginAttempts.size <= 4000) break;
+    }
+  }
+  const current = loginAttempts.get(key);
+  if (!current || current.resetAt <= now) {
+    loginAttempts.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+  current.count += 1;
+  return {
+    allowed: current.count <= maxAttempts,
+    retryAfterSeconds: Math.max(1, Math.ceil((current.resetAt - now) / 1000)),
+  };
+}
+
+async function bootstrapOwner() {
+  const email = process.env.BOOTSTRAP_OWNER_EMAIL?.trim().toLowerCase();
+  const password = process.env.BOOTSTRAP_OWNER_PASSWORD;
+  const storeId = process.env.BOOTSTRAP_OWNER_STORE_ID?.trim();
+  const providedCount = [email, password, storeId].filter(Boolean).length;
+
+  if (providedCount === 0) {
+    if (await users.countDocuments() === 0) {
+      console.warn('No owner account exists yet. Configure BOOTSTRAP_OWNER_* to create the first account.');
+    }
+    return;
+  }
+  if (providedCount !== 3) {
+    throw new Error('BOOTSTRAP_OWNER_EMAIL, BOOTSTRAP_OWNER_PASSWORD, dan BOOTSTRAP_OWNER_STORE_ID harus diatur bersama.');
+  }
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    throw new Error('BOOTSTRAP_OWNER_EMAIL harus berupa alamat email yang valid.');
+  }
+  if (!password || password.length < 12 || Buffer.byteLength(password, 'utf8') > 128) {
+    throw new Error('BOOTSTRAP_OWNER_PASSWORD harus 12–128 byte.');
+  }
+  if (!storeId || !/^[a-zA-Z0-9_-]{1,64}$/.test(storeId)) {
+    throw new Error('BOOTSTRAP_OWNER_STORE_ID hanya boleh berisi huruf, angka, - dan _.');
+  }
+
+  const existingUser = await users.findOne({ emailLower: email });
+  if (existingUser) {
+    if (existingUser.bootstrapPending) {
+      await memberships.updateOne(
+        { userId: existingUser.id, storeId },
+        { $setOnInsert: { userId: existingUser.id, storeId, role: 'owner', status: 'active' } },
+        { upsert: true },
+      );
+      await users.updateOne({ id: existingUser.id }, { $unset: { bootstrapPending: '' } });
+    }
     return;
   }
 
+  if (await users.countDocuments() > 0) return;
+
+  const user: StoredUser = {
+    id: crypto.randomUUID(),
+    email,
+    emailLower: email,
+    passwordHash: await hashPassword(password),
+    status: 'active',
+    createdAt: new Date().toISOString(),
+    bootstrapPending: true,
+  };
+  await users.insertOne(user);
+  await memberships.updateOne(
+    { userId: user.id, storeId },
+    { $setOnInsert: { userId: user.id, storeId, role: 'owner', status: 'active' } },
+    { upsert: true },
+  );
+  await users.updateOne({ id: user.id }, { $unset: { bootstrapPending: '' } });
+  console.log(`Bootstrap owner created for outlet ${storeId}. Remove bootstrap credentials from the server environment.`);
+}
+
+async function authenticate(req: Request, res: Response, next: NextFunction) {
   const authorization = req.header('authorization') || '';
   const supplied = authorization.startsWith('Bearer ') ? authorization.slice(7) : '';
-  const expectedBytes = Buffer.from(apiToken);
-  const suppliedBytes = Buffer.from(supplied);
-
-  if (
-    suppliedBytes.length !== expectedBytes.length ||
-    !crypto.timingSafeEqual(suppliedBytes, expectedBytes)
-  ) {
+  if (!supplied || supplied.length > 256) {
     res.status(401).json({ error: 'Autentikasi API gagal.' });
     return;
   }
-  next();
+
+  try {
+    const session = await sessions.findOne({ tokenHash: tokenDigest(supplied), revokedAt: null });
+    if (!session || session.expiresAt.getTime() <= Date.now()) {
+      res.status(401).json({ error: 'Sesi tidak valid atau sudah berakhir. Silakan login kembali.' });
+      return;
+    }
+    const user = await users.findOne({ id: session.userId, status: 'active' });
+    if (!user) {
+      res.status(401).json({ error: 'Akun tidak aktif atau tidak ditemukan.' });
+      return;
+    }
+    req.auth = { userId: user.id, email: user.email, sessionId: session.id };
+    next();
+  } catch {
+    res.status(503).json({ error: 'Tidak dapat memeriksa sesi autentikasi.' });
+  }
+}
+
+function authorizeStore(allowedRoles: UserRole[]) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    const storeId = req.params.storeId;
+    if (!storeId || !/^[a-zA-Z0-9_-]{1,64}$/.test(storeId)) {
+      res.status(400).json({ error: 'storeId hanya boleh berisi huruf, angka, - dan _.' });
+      return;
+    }
+    if (!req.auth) {
+      res.status(401).json({ error: 'Autentikasi diperlukan.' });
+      return;
+    }
+    try {
+      const membership = await memberships.findOne({
+        userId: req.auth.userId,
+        storeId,
+        status: 'active',
+      });
+      if (!membership || !allowedRoles.includes(membership.role)) {
+        res.status(404).json({ error: 'Outlet tidak ditemukan atau akun tidak memiliki izin.' });
+        return;
+      }
+      next();
+    } catch {
+      res.status(503).json({ error: 'Tidak dapat memeriksa izin outlet.' });
+    }
+  };
 }
 
 const app = express();
@@ -75,7 +268,8 @@ app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
   }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, PUT, OPTIONS');
+  if (req.path.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   if (req.method === 'OPTIONS') {
     res.sendStatus(204);
@@ -93,14 +287,82 @@ app.get('/healthz', async (_req, res) => {
   }
 });
 
-app.use('/api/v1', authenticate);
-
-app.get('/api/v1/stores/:storeId/backup', async (req, res) => {
-  const { storeId } = req.params;
-  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(storeId)) {
-    res.status(400).json({ error: 'storeId hanya boleh berisi huruf, angka, - dan _.' });
+app.post('/api/v1/auth/login', async (req, res) => {
+  const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!email || email.length > 254 || !password || Buffer.byteLength(password, 'utf8') > 128) {
+    res.status(400).json({ error: 'Email dan kata sandi wajib diisi.' });
     return;
   }
+
+  const clientIp = req.ip || 'unknown';
+  const ipAttempt = consumeLoginAttempt(`ip:${clientIp}`, LOGIN_MAX_IP_ATTEMPTS);
+  const accountAttempt = consumeLoginAttempt(`account:${tokenDigest(email).slice(0, 24)}`, LOGIN_MAX_ACCOUNT_ATTEMPTS);
+  if (!ipAttempt.allowed || !accountAttempt.allowed) {
+    res.setHeader('Retry-After', String(Math.max(ipAttempt.retryAfterSeconds, accountAttempt.retryAfterSeconds)));
+    res.status(429).json({ error: 'Terlalu banyak percobaan login. Coba lagi beberapa menit.' });
+    return;
+  }
+
+  try {
+    const user = await users.findOne({ emailLower: email, status: 'active' });
+    const passwordValid = user
+      ? await verifyPassword(password, user.passwordHash)
+      : await verifyPassword(password, dummyPasswordHash);
+    if (!user || !passwordValid) {
+      res.status(401).json({ error: 'Email atau kata sandi tidak cocok.' });
+      return;
+    }
+
+    const storeMemberships = await memberships.find({ userId: user.id, status: 'active' }).toArray();
+    const rawToken = crypto.randomBytes(32).toString('base64url');
+    const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS);
+    await sessions.insertOne({
+      id: crypto.randomUUID(),
+      userId: user.id,
+      tokenHash: tokenDigest(rawToken),
+      createdAt: new Date().toISOString(),
+      expiresAt,
+      revokedAt: null,
+    });
+
+    res.json({
+      token: rawToken,
+      expiresAt: expiresAt.toISOString(),
+      user: { id: user.id, email: user.email },
+      stores: storeMemberships.map(({ storeId, role }) => ({ storeId, role })),
+    });
+  } catch {
+    res.status(503).json({ error: 'Login belum dapat diproses. Coba lagi nanti.' });
+  }
+});
+
+app.get('/api/v1/auth/me', authenticate, async (req, res) => {
+  try {
+    const storeMemberships = await memberships.find({ userId: req.auth!.userId, status: 'active' }).toArray();
+    res.json({
+      user: { id: req.auth!.userId, email: req.auth!.email },
+      stores: storeMemberships.map(({ storeId, role }) => ({ storeId, role })),
+    });
+  } catch {
+    res.status(503).json({ error: 'Tidak dapat memuat profil akun.' });
+  }
+});
+
+app.post('/api/v1/auth/logout', authenticate, async (req, res) => {
+  try {
+    await sessions.updateOne(
+      { id: req.auth!.sessionId, userId: req.auth!.userId, revokedAt: null },
+      { $set: { revokedAt: new Date().toISOString() } },
+    );
+    res.sendStatus(204);
+  } catch {
+    res.status(503).json({ error: 'Tidak dapat mengakhiri sesi.' });
+  }
+});
+
+app.get('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
+  const { storeId } = req.params;
 
   try {
     const document = await backups.findOne({ storeId });
@@ -115,12 +377,8 @@ app.get('/api/v1/stores/:storeId/backup', async (req, res) => {
   }
 });
 
-app.put('/api/v1/stores/:storeId/backup', async (req, res) => {
+app.put('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
   const { storeId } = req.params;
-  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(storeId)) {
-    res.status(400).json({ error: 'storeId hanya boleh berisi huruf, angka, - dan _.' });
-    return;
-  }
 
   const expectedRevision = req.body?.expectedRevision;
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
@@ -176,7 +434,16 @@ async function start() {
   await client.connect();
   await client.db(mongoDatabase).command({ ping: 1 });
   backups = client.db(mongoDatabase).collection<StoredBackup>('omc_store_backups');
+  users = client.db(mongoDatabase).collection<StoredUser>('omc_users');
+  memberships = client.db(mongoDatabase).collection<StoreMembership>('omc_store_memberships');
+  sessions = client.db(mongoDatabase).collection<StoredSession>('omc_auth_sessions');
   await backups.createIndex({ storeId: 1 }, { unique: true });
+  await users.createIndex({ emailLower: 1 }, { unique: true });
+  await memberships.createIndex({ userId: 1, storeId: 1 }, { unique: true });
+  await sessions.createIndex({ tokenHash: 1 }, { unique: true });
+  await sessions.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+  dummyPasswordHash = await hashPassword(crypto.randomBytes(24).toString('hex'));
+  await bootstrapOwner();
 
   const server = app.listen(port, host, () => {
     console.log(`OMC API listening on http://${host}:${port}`);
