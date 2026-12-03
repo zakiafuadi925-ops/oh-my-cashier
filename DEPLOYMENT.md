@@ -105,3 +105,5 @@ Konfigurasi Vite saat ini tidak mendefinisikan daftar environment variable aplik
 
 Pemindai kamera native menggunakan ML Kit dan meminta izin kamera. Backup memakai native share sheet Android. Tombol cetak memakai Android Print Framework dan daftar tujuan yang tersedia bergantung pada print service di perangkat. Catat hasil uji bersama model perangkat, versi Android, versi aplikasi, hasil izin kamera, barcode produk, aplikasi tujuan berbagi, serta print service/printer yang digunakan. Semua alur ini belum diverifikasi pada perangkat fisik. Pengiriman langsung Bluetooth ESC/POS/TSPL belum tersedia.
 
+Ikuti [ANDROID_PILOT.md](ANDROID_PILOT.md) untuk skenario uji data sintetis, restore, offline, upgrade, kamera, dan cetak. Jangan menandai pilot lulus sebelum hasil perangkat dicatat.
+

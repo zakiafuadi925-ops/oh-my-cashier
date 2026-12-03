@@ -62,6 +62,7 @@ Fondasi aktual:
 - [ ] Uji install, pembukaan ulang, upgrade, rotasi/ukuran layar, safe area dan lifecycle offline pada emulator serta perangkat fisik.
 - [ ] Uji barcode kamera dan izin kamera, cetak receipt/KOT/label pada printer yang benar-benar didukung, serta share file/nota.
 - Pemindai kamera memakai ML Kit, ekspor backup Android memakai native share sheet, dan tombol cetak memakai dialog Android Print Framework. Belum diuji pada perangkat karena environment pengembangan tidak menyediakan JDK, Android SDK, `adb`, atau emulator. Koneksi langsung Bluetooth ESC/POS/TSPL belum tersedia.
+- Prosedur uji pilot Android dengan data sintetis tersedia di [ANDROID_PILOT.md](ANDROID_PILOT.md); hasil eksekusi pada perangkat masih menunggu.
 - [x] Tinjau `allowMixedContent` dan `cleartext` di konfigurasi Capacitor; keduanya dimatikan untuk rilis.
 - [ ] Jalankan pilot dengan data non-produksi, uji restore, dan tulis prosedur backup untuk operator.
 - [ ] Sediakan proses rilis dan penyimpanan artefak APK/AAB serta signing key yang aman.
