@@ -19,6 +19,8 @@
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/share": "^8.0.3",
     "chrome-devtools-mcp": "^1.14.0",
     "clsx": "^2.1.1",
     "dotenv": "^16.6.1",
