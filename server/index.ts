@@ -271,7 +271,7 @@ async function authenticate(req: Request, res: Response, next: NextFunction) {
 
 function authorizeStore(allowedRoles: UserRole[]) {
   return async (req: Request, res: Response, next: NextFunction) => {
-    const storeId = req.params.storeId;
+    const storeId = getStoreId(req);
     if (!storeId || !/^[a-zA-Z0-9_-]{1,64}$/.test(storeId)) {
       res.status(400).json({ error: 'storeId hanya boleh berisi huruf, angka, - dan _.' });
       return;
@@ -295,6 +295,11 @@ function authorizeStore(allowedRoles: UserRole[]) {
       res.status(503).json({ error: 'Tidak dapat memeriksa izin outlet.' });
     }
   };
+}
+
+function getStoreId(req: Request): string {
+  const value = req.params.storeId;
+  return Array.isArray(value) ? value[0] ?? '' : value ?? '';
 }
 
 const app = express();
@@ -404,7 +409,7 @@ app.post('/api/v1/auth/logout', authenticate, async (req, res) => {
 });
 
 app.get('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
-  const { storeId } = req.params;
+  const storeId = getStoreId(req);
 
   try {
     const document = await backups.findOne({ storeId });
@@ -420,7 +425,7 @@ app.get('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner',
 });
 
 app.get('/api/v1/stores/:storeId/products', authenticate, authorizeStore(['owner', 'manager', 'cashier', 'viewer']), async (req, res) => {
-  const { storeId } = req.params;
+  const storeId = getStoreId(req);
   try {
     const catalog = await productCatalogs.findOne({ storeId });
     res.json({
@@ -435,7 +440,7 @@ app.get('/api/v1/stores/:storeId/products', authenticate, authorizeStore(['owner
 });
 
 app.put('/api/v1/stores/:storeId/products', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
-  const { storeId } = req.params;
+  const storeId = getStoreId(req);
   const expectedRevision = req.body?.expectedRevision;
   const products = req.body?.products;
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {
@@ -491,7 +496,7 @@ app.put('/api/v1/stores/:storeId/products', authenticate, authorizeStore(['owner
 });
 
 app.get('/api/v1/stores/:storeId/orders', authenticate, authorizeStore(['owner', 'manager', 'cashier', 'viewer']), async (req, res) => {
-  const { storeId } = req.params;
+  const storeId = getStoreId(req);
   const requestedLimit = req.query.limit === undefined ? 50 : Number(req.query.limit);
   if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
     res.status(400).json({ error: 'limit harus berupa integer antara 1 dan 100.' });
@@ -532,7 +537,7 @@ app.get('/api/v1/stores/:storeId/orders', authenticate, authorizeStore(['owner',
 });
 
 app.post('/api/v1/stores/:storeId/orders', authenticate, authorizeStore(['owner', 'manager', 'cashier']), async (req, res) => {
-  const { storeId } = req.params;
+  const storeId = getStoreId(req);
   const idempotencyKey = req.header('idempotency-key')?.trim() || '';
   if (!/^[a-zA-Z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     res.status(400).json({ error: 'Header Idempotency-Key wajib berisi 8–128 karakter aman.' });
@@ -599,7 +604,7 @@ app.post('/api/v1/stores/:storeId/orders', authenticate, authorizeStore(['owner'
 });
 
 app.put('/api/v1/stores/:storeId/backup', authenticate, authorizeStore(['owner', 'manager']), async (req, res) => {
-  const { storeId } = req.params;
+  const storeId = getStoreId(req);
 
   const expectedRevision = req.body?.expectedRevision;
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 0) {

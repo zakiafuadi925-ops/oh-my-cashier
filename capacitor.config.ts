@@ -6,12 +6,12 @@ const config: CapacitorConfig = {
   webDir: 'dist',
   backgroundColor: '#090a16',
   android: {
-    allowMixedContent: true,
+    allowMixedContent: false,
     backgroundColor: '#090a16',
   },
   server: {
     androidScheme: 'https',
-    cleartext: true,
+    cleartext: false,
   },
   plugins: {
     SplashScreen: {

@@ -79,6 +79,8 @@ Perintah pertama membangun aset web ke `dist/` lalu menjalankan Capacitor sync. 
 
 Aplikasi menggunakan ID `com.ohmycashier.pos`. Jangan mengubah ID setelah distribusi publik tanpa rencana migrasi aplikasi. Verifikasi nama, ikon, splash screen, orientasi, izin, penandatanganan, dan versi Android di target rilis.
 
+Versi Android mengikuti versi paket pada `package.json`; perbarui `versionName` dan naikkan `versionCode` pada `android/app/build.gradle` untuk setiap rilis. Konfigurasi Capacitor menonaktifkan mixed content dan cleartext. Jika pengembangan membutuhkan HTTP lokal, gunakan konfigurasi khusus development dan jangan bawa izin tersebut ke build rilis.
+
 ## Data dan konfigurasi runtime
 
 Data transaksi aktif masih disimpan di `localStorage` pada origin web atau instalasi aplikasi. Deploy web dengan origin berbeda dapat menghasilkan storage terpisah; backup JSON dapat dipindahkan manual melalui UI/API. Belum ada sinkronisasi transaksi otomatis lintas domain/perangkat.
@@ -100,4 +102,6 @@ Konfigurasi Vite saat ini tidak mendefinisikan daftar environment variable aplik
 - [ ] Backup produksi terbaru tersedia dan dapat diakses operator.
 - [ ] Untuk Android, uji cetak, kamera/barcode, share, area aman layar dan navigasi di perangkat fisik.
 - [ ] Artefak web/APK/AAB dan metadata rilis disimpan sesuai proses tim.
+
+Catat hasil uji perangkat bersama model perangkat, versi Android, versi aplikasi, dan printer yang digunakan. Pemindai kamera pada UI POS saat ini masih simulasi; jangan mencatat uji kamera sebagai lulus sampai akses kamera dan decoder barcode nyata tersedia.
 
