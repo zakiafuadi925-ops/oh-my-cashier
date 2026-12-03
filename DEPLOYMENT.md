@@ -103,5 +103,5 @@ Konfigurasi Vite saat ini tidak mendefinisikan daftar environment variable aplik
 - [ ] Untuk Android, uji cetak, kamera/barcode, share, area aman layar dan navigasi di perangkat fisik.
 - [ ] Artefak web/APK/AAB dan metadata rilis disimpan sesuai proses tim.
 
-Pemindai kamera native menggunakan ML Kit dan meminta izin kamera. Backup memakai native share sheet Android. Catat hasil uji bersama model perangkat, versi Android, versi aplikasi, hasil izin kamera (baru diberikan dan ditolak), barcode produk, serta aplikasi tujuan berbagi. Keduanya belum diverifikasi pada perangkat fisik. Bluetooth langsung ke printer belum tersedia; tombol cetak memakai dialog cetak runtime.
+Pemindai kamera native menggunakan ML Kit dan meminta izin kamera. Backup memakai native share sheet Android. Tombol cetak memakai Android Print Framework dan daftar tujuan yang tersedia bergantung pada print service di perangkat. Catat hasil uji bersama model perangkat, versi Android, versi aplikasi, hasil izin kamera, barcode produk, aplikasi tujuan berbagi, serta print service/printer yang digunakan. Semua alur ini belum diverifikasi pada perangkat fisik. Pengiriman langsung Bluetooth ESC/POS/TSPL belum tersedia.
 

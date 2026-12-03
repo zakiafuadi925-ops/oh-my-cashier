@@ -3,6 +3,7 @@ import { Order, CartItem, StoreSettings, PaymentMethod, SplitPaymentPerson } fro
 import { formatRupiah, formatDate } from '../../utils/format';
 import { allocateSplitDiscount, calculateOrderTotals, splitAmountEvenly } from '../../domain/totals';
 import { playSound } from '../../utils/audio';
+import { printFrame } from '../../utils/printing';
 import {
   X,
   Split,
@@ -308,8 +309,9 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   };
 
   // Thermal print handler for individual sub-bill or guest slip (XSS-safe & pop-up blocker proof)
-  const handlePrintSlip = (title: string, contentHtml: string) => {
+  const handlePrintSlip = async (title: string, contentHtml: string) => {
     const iframe = document.createElement('iframe');
+    iframe.id = 'print-slip-frame';
     iframe.style.position = 'fixed';
     iframe.style.top = '-9999px';
     iframe.style.left = '-9999px';
@@ -346,20 +348,16 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     `);
     doc.close();
 
-    setTimeout(() => {
-      try {
-        iframe.contentWindow?.focus();
-        iframe.contentWindow?.print();
-      } catch (err) {
-        console.error('Print slip failed', err);
-      } finally {
-        setTimeout(() => {
-          if (document.body.contains(iframe)) {
-            document.body.removeChild(iframe);
-          }
-        }, 1500);
-      }
-    }, 250);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    try {
+      await printFrame(iframe, title);
+    } catch (err) {
+      console.error('Print slip failed', err);
+    } finally {
+      setTimeout(() => {
+        if (document.body.contains(iframe)) document.body.removeChild(iframe);
+      }, 1500);
+    }
   };
 
   return (

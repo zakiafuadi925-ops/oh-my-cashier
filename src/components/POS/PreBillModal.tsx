@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { CartItem, Customer, StoreSettings } from '../../types';
 import { formatRupiah, formatDate } from '../../utils/format';
 import { Printer, Share2, X, FileText, Check } from 'lucide-react';
+import { printCurrentView } from '../../utils/printing';
 
 interface PreBillModalProps {
   cart: CartItem[];
@@ -48,7 +49,7 @@ export const PreBillModal: React.FC<PreBillModalProps> = ({
   const [copied, setCopied] = React.useState(false);
 
   const handlePrint = () => {
-    window.print();
+    void printCurrentView(`Pre-Bill ${tableNumber || 'Kasir'}`);
   };
 
   const generatePreBillText = (): string => {

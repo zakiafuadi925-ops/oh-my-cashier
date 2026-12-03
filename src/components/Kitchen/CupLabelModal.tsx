@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { CartItem, StoreSettings } from '../../types';
 import { formatDate } from '../../utils/format';
 import { Tag, Printer, X, ChevronLeft, ChevronRight, Copy, Check } from 'lucide-react';
+import { printCurrentView } from '../../utils/printing';
 
 interface CupLabelModalProps {
   orderNumber: string;
@@ -71,7 +72,7 @@ export const CupLabelModal: React.FC<CupLabelModalProps> = ({
   });
 
   const handlePrint = () => {
-    window.print();
+    void printCurrentView(`Label ${orderNumber}`);
   };
 
   const currentLabel = cupInstances[activeLabelIndex];

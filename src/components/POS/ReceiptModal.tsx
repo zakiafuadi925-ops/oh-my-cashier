@@ -4,6 +4,7 @@ import { formatRupiah, formatDate } from '../../utils/format';
 import { Printer, Share2, Check, X, PlusCircle, Copy, ChefHat, Tag } from 'lucide-react';
 import { KitchenTicketModal } from '../Kitchen/KitchenTicketModal';
 import { CupLabelModal } from '../Kitchen/CupLabelModal';
+import { printCurrentView } from '../../utils/printing';
 
 interface ReceiptModalProps {
   order: Order;
@@ -24,7 +25,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({
   const [showCupLabel, setShowCupLabel] = useState(false);
 
   const handlePrint = () => {
-    window.print();
+    void printCurrentView(`Struk ${order.orderNumber}`);
   };
 
   const generateReceiptText = (): string => {

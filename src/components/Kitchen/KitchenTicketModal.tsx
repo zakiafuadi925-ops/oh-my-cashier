@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { CartItem, Customer, StoreSettings } from '../../types';
 import { formatDate } from '../../utils/format';
 import { Printer, Share2, X, ChefHat, Check, Copy } from 'lucide-react';
+import { printCurrentView } from '../../utils/printing';
 
 interface KitchenTicketModalProps {
   orderNumber: string;
@@ -48,7 +49,7 @@ export const KitchenTicketModal: React.FC<KitchenTicketModalProps> = ({
   });
 
   const handlePrint = () => {
-    window.print();
+    void printCurrentView(`KOT ${orderNumber}`);
   };
 
   const generateKOTText = (): string => {
