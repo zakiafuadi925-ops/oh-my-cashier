@@ -16,6 +16,7 @@
     "cap:android": "cap open android"
   },
   "dependencies": {
+    "@capacitor-mlkit/barcode-scanning": "^8.2.2",
     "@capacitor/android": "^8.6.0",
     "@capacitor/core": "^8.6.0",
     "chrome-devtools-mcp": "^1.14.0",
