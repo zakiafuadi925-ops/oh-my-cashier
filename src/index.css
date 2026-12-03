@@ -186,3 +186,15 @@ html.theme-cyberpunk ::-webkit-scrollbar-thumb:hover {
     background: #ffffff !important;
   }
 }
+
+body.barcode-scanner-active {
+  background: transparent !important;
+}
+
+body.barcode-scanner-active #root {
+  visibility: hidden;
+}
+
+body.barcode-scanner-active #barcode-scanner-overlay {
+  visibility: visible;
+}

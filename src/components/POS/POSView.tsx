@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { BarcodeFormat, BarcodeScanner, LensFacing } from '@capacitor-mlkit/barcode-scanning';
 import {
   Product,
   CartItem,
@@ -456,6 +458,76 @@ export const POSView: React.FC<POSViewProps> = ({
     }
   };
 
+  useEffect(() => {
+    if (!showCameraScanner) return;
+
+    let cancelled = false;
+    let handled = false;
+    let listener: Awaited<ReturnType<typeof BarcodeScanner.addListener>> | undefined;
+
+    const stopScanner = async () => {
+      document.body.classList.remove('barcode-scanner-active');
+      const activeListener = listener;
+      listener = undefined;
+      try {
+        await activeListener?.remove();
+      } catch {
+        // Continue stopping the camera even if the listener was already removed.
+      }
+      try {
+        await BarcodeScanner.stopScan();
+      } catch {
+        // The scanner may not have started if permission or device support is unavailable.
+      }
+    };
+
+    const startScanner = async () => {
+      try {
+        const { supported } = await BarcodeScanner.isSupported();
+        if (!supported) throw new Error('Pemindai barcode tidak didukung pada perangkat ini.');
+        if (cancelled) return;
+
+        let { camera } = await BarcodeScanner.checkPermissions();
+        if (camera !== 'granted') {
+          ({ camera } = await BarcodeScanner.requestPermissions());
+        }
+        if (camera !== 'granted') throw new Error('Izin kamera belum diberikan. Aktifkan izin kamera untuk Oh My Cashier.');
+        if (cancelled) return;
+
+        listener = await BarcodeScanner.addListener('barcodesScanned', async ({ barcodes }) => {
+          const value = barcodes.find((barcode) => barcode.rawValue)?.rawValue;
+          if (!value || handled || cancelled) return;
+          handled = true;
+          await stopScanner();
+          setShowCameraScanner(false);
+          handleScanBarcodeFromCamera(value);
+        });
+
+        if (cancelled) {
+          await stopScanner();
+          return;
+        }
+        document.body.classList.add('barcode-scanner-active');
+        await BarcodeScanner.startScan({
+          formats: [BarcodeFormat.Ean8, BarcodeFormat.Ean13, BarcodeFormat.UpcA, BarcodeFormat.UpcE, BarcodeFormat.Code128, BarcodeFormat.Code39],
+          lensFacing: LensFacing.Back,
+        });
+      } catch (error) {
+        if (!cancelled) {
+          showToast(error instanceof Error ? error.message : 'Kamera tidak dapat digunakan untuk memindai barcode.');
+          setShowCameraScanner(false);
+        }
+        await stopScanner();
+      }
+    };
+
+    void startScanner();
+    return () => {
+      cancelled = true;
+      void stopScanner();
+    };
+  }, [showCameraScanner]);
+
   const handleCheckoutClick = () => {
     if (cart.length === 0) return;
     setIsPaymentOpen(true);
@@ -639,15 +711,17 @@ export const POSView: React.FC<POSViewProps> = ({
                 </button>
               </form>
 
-              <button
-                type="button"
-                onClick={() => setShowCameraScanner(true)}
-                className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-650 text-slate-100 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors shrink-0"
-                title="Buka pemindai kamera perangkat & simulasi laser barcode"
-              >
-                <Camera className="w-3.5 h-3.5 text-orange-400" />
-                <span>Kamera & Scanner Simulator</span>
-              </button>
+              {Capacitor.isNativePlatform() && (
+                <button
+                  type="button"
+                  onClick={() => setShowCameraScanner(true)}
+                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-650 text-slate-100 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors shrink-0"
+                  title="Pindai barcode dengan kamera perangkat"
+                >
+                  <Camera className="w-3.5 h-3.5 text-orange-400" />
+                  <span>Scan Kamera</span>
+                </button>
+              )}
             </div>
           )}
 
@@ -1432,85 +1506,30 @@ export const POSView: React.FC<POSViewProps> = ({
         </div>
       )}
 
-      {/* Camera & Barcode Scanner Simulator Modal */}
+      {/* Native camera barcode scanner overlay */}
       {showCameraScanner && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 backdrop-blur-xs">
-          <div className="bg-slate-900 border border-slate-700 text-slate-100 rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh] animate-in fade-in">
-            {/* Header */}
-            <div className="p-4 bg-slate-950 border-b border-slate-800 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center">
-                  <Camera className="w-4 h-4" />
-                </div>
-                <div>
-                  <h4 className="font-bold text-sm">Pemindai Barcode Kamera & Laser Scanner</h4>
-                  <p className="text-[10px] text-slate-400">Scan via kamera gawai/webcam atau simulasi laser</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowCameraScanner(false)}
-                className="w-7 h-7 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Viewfinder Area */}
-            <div className="p-4 bg-black flex flex-col items-center justify-center relative overflow-hidden h-44 border-b border-slate-800">
-              {/* Scanning Target frame */}
-              <div className="w-48 h-24 border-2 border-orange-500 rounded-xl relative flex items-center justify-center bg-orange-950/20">
-                {/* Laser line animation */}
-                <div className="absolute left-2 right-2 h-0.5 bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-bounce" />
-                <span className="text-[10px] font-mono font-bold text-orange-300 tracking-wider">
-                  ARAHKAN BARCODE KE SINI
-                </span>
-              </div>
-              <p className="text-[10px] text-slate-400 mt-2 text-center">
-                Sensor kamera siap • Audio bip laser kasir aktif
-              </p>
-            </div>
-
-            {/* Barcode Test Shelf */}
-            <div className="p-4 overflow-y-auto flex-1 space-y-2 bg-slate-900">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-300">
-                  Uji Coba Cepat (Pilih Produk untuk Discan):
-                </span>
-                <span className="text-[10px] text-slate-500">Klik untuk memindai seketika</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {products.slice(0, 8).map((p) => (
-                  <button
-                    key={p.id}
-                    onClick={() => handleScanBarcodeFromCamera(p.barcode)}
-                    className="p-2.5 rounded-xl border border-slate-800 bg-slate-800 hover:border-orange-500 hover:bg-slate-800 text-left flex items-center justify-between transition-all group"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <span className="font-bold text-xs text-slate-200 block truncate">{p.name}</span>
-                      <span className="font-mono text-[10px] text-orange-400 font-semibold">
-                        {p.barcode}
-                      </span>
-                    </div>
-                    <span className="text-[10px] font-bold bg-orange-500 group-hover:bg-orange-600 text-white px-2 py-1 rounded-md shrink-0">
-                      Scan ⚡
-                    </span>
-                  </button>
-                ))}
+        <div id="barcode-scanner-overlay" className="fixed inset-0 z-[100] flex flex-col justify-between p-6 text-white">
+          <div className="flex items-center justify-between rounded-xl bg-black/70 p-4">
+            <div className="flex items-center gap-3">
+              <Camera className="h-5 w-5 text-orange-400" />
+              <div>
+                <h4 className="text-sm font-bold">Pindai barcode produk</h4>
+                <p className="text-xs text-slate-300">Arahkan kamera belakang ke barcode</p>
               </div>
             </div>
-
-            {/* Footer */}
-            <div className="p-3 bg-slate-950 border-t border-slate-800 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setShowCameraScanner(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold rounded-xl text-xs transition-colors"
-              >
-                Tutup Pemindai
-              </button>
-            </div>
+            <button
+              type="button"
+              aria-label="Tutup pemindai barcode"
+              onClick={() => setShowCameraScanner(false)}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-lg font-bold"
+            >
+              ✕
+            </button>
           </div>
+          <div className="mx-auto flex h-28 w-full max-w-sm items-center justify-center rounded-2xl border-2 border-orange-400 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]">
+            <span className="rounded bg-black/70 px-3 py-1 text-xs font-semibold">Posisikan barcode di dalam bingkai</span>
+          </div>
+          <p className="rounded-xl bg-black/70 p-3 text-center text-xs text-slate-200">EAN-8, EAN-13, UPC, Code 128, dan Code 39</p>
         </div>
       )}
 

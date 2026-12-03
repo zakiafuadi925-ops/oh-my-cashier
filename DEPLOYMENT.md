@@ -103,5 +103,5 @@ Konfigurasi Vite saat ini tidak mendefinisikan daftar environment variable aplik
 - [ ] Untuk Android, uji cetak, kamera/barcode, share, area aman layar dan navigasi di perangkat fisik.
 - [ ] Artefak web/APK/AAB dan metadata rilis disimpan sesuai proses tim.
 
-Catat hasil uji perangkat bersama model perangkat, versi Android, versi aplikasi, dan printer yang digunakan. Pemindai kamera pada UI POS saat ini masih simulasi; jangan mencatat uji kamera sebagai lulus sampai akses kamera dan decoder barcode nyata tersedia.
+Pemindai kamera native menggunakan ML Kit dan meminta izin kamera. Catat hasil uji bersama model perangkat, versi Android, versi aplikasi, hasil izin kamera (baru diberikan dan ditolak), serta barcode produk yang digunakan. Fitur ini belum diverifikasi pada perangkat fisik.
 

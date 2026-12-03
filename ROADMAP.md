@@ -61,7 +61,7 @@ Fondasi aktual:
 - [x] Selesaikan ikon, splash screen, nama aplikasi, package ID, orientasi dan versi rilis.
 - [ ] Uji install, pembukaan ulang, upgrade, rotasi/ukuran layar, safe area dan lifecycle offline pada emulator serta perangkat fisik.
 - [ ] Uji barcode kamera dan izin kamera, cetak receipt/KOT/label pada printer yang benar-benar didukung, serta share file/nota.
-- Catatan inspeksi: pemindai kamera di `POSView` masih berupa simulator; belum ada akses kamera atau decoder barcode. Uji kamera perlu menunggu implementasi scanner nyata. Environment pengembangan yang diperiksa tidak menyediakan JDK, Android SDK, `adb`, atau emulator.
+- Pemindai kamera native kini memakai ML Kit, meminta izin kamera, dan membaca format EAN/UPC serta Code 128/39. Hasil scan masuk ke pencarian produk di POS. Belum diuji pada perangkat karena environment pengembangan tidak menyediakan JDK, Android SDK, `adb`, atau emulator.
 - [x] Tinjau `allowMixedContent` dan `cleartext` di konfigurasi Capacitor; keduanya dimatikan untuk rilis.
 - [ ] Jalankan pilot dengan data non-produksi, uji restore, dan tulis prosedur backup untuk operator.
 - [ ] Sediakan proses rilis dan penyimpanan artefak APK/AAB serta signing key yang aman.
