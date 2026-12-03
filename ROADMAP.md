@@ -66,6 +66,7 @@ Fondasi aktual:
 - [x] Tinjau `allowMixedContent` dan `cleartext` di konfigurasi Capacitor; keduanya dimatikan untuk rilis.
 - [ ] Jalankan pilot dengan data non-produksi, uji restore, dan tulis prosedur backup untuk operator.
 - [ ] Sediakan proses rilis dan penyimpanan artefak APK/AAB serta signing key yang aman.
+- Workflow CI untuk APK debug dan penyimpanan artifact QA 14 hari tersedia di `.github/workflows/android-debug.yml`; signing rilis produksi belum dikonfigurasi.
 
 **Selesai bila:** build rilis bisa dipasang dan alur kasir inti berjalan di perangkat target tanpa mengandalkan browser desktop.
 

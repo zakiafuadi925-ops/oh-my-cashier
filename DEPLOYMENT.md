@@ -77,6 +77,8 @@ npm run cap:android
 
 Perintah pertama membangun aset web ke `dist/` lalu menjalankan Capacitor sync. Perintah kedua membuka proyek Android di Android Studio. Build APK/AAB dilakukan dari Android Studio atau Gradle sesuai konfigurasi rilis tim.
 
+Workflow [Android debug APK](.github/workflows/android-debug.yml) membangun APK debug pada push ke `main`, pull request, atau saat dijalankan manual, lalu menyimpan APK sebagai artifact CI selama 14 hari. APK ini hanya untuk QA/pilot dan memakai debug signing; bukan artefak distribusi produksi. Build AAB bertanda tangan rilis dan pengelolaan signing key masih harus disiapkan terpisah.
+
 Aplikasi menggunakan ID `com.ohmycashier.pos`. Jangan mengubah ID setelah distribusi publik tanpa rencana migrasi aplikasi. Verifikasi nama, ikon, splash screen, orientasi, izin, penandatanganan, dan versi Android di target rilis.
 
 Versi Android mengikuti versi paket pada `package.json`; perbarui `versionName` dan naikkan `versionCode` pada `android/app/build.gradle` untuk setiap rilis. Konfigurasi Capacitor menonaktifkan mixed content dan cleartext. Jika pengembangan membutuhkan HTTP lokal, gunakan konfigurasi khusus development dan jangan bawa izin tersebut ke build rilis.
