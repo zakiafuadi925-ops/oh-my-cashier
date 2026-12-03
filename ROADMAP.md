@@ -67,6 +67,7 @@ Fondasi aktual:
 - [ ] Jalankan pilot dengan data non-produksi, uji restore, dan tulis prosedur backup untuk operator.
 - [ ] Sediakan proses rilis dan penyimpanan artefak APK/AAB serta signing key yang aman.
 - Workflow CI untuk APK debug dan penyimpanan artifact QA 14 hari tersedia di `.github/workflows/android-debug.yml`; signing rilis produksi belum dikonfigurasi.
+- Workflow AAB bertanda tangan dan pemindahan key melalui GitHub environment secrets tersedia di `.github/workflows/android-release.yml`; workflow menunggu environment protection dan signing key resmi.
 
 **Selesai bila:** build rilis bisa dipasang dan alur kasir inti berjalan di perangkat target tanpa mengandalkan browser desktop.
 

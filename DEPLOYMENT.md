@@ -77,7 +77,9 @@ npm run cap:android
 
 Perintah pertama membangun aset web ke `dist/` lalu menjalankan Capacitor sync. Perintah kedua membuka proyek Android di Android Studio. Build APK/AAB dilakukan dari Android Studio atau Gradle sesuai konfigurasi rilis tim.
 
-Workflow [Android debug APK](.github/workflows/android-debug.yml) membangun APK debug pada push ke `main`, pull request, atau saat dijalankan manual, lalu menyimpan APK sebagai artifact CI selama 14 hari. APK ini hanya untuk QA/pilot dan memakai debug signing; bukan artefak distribusi produksi. Build AAB bertanda tangan rilis dan pengelolaan signing key masih harus disiapkan terpisah.
+Workflow [Android debug APK](.github/workflows/android-debug.yml) membangun APK debug pada push ke `main`, pull request, atau saat dijalankan manual, lalu menyimpan APK sebagai artifact CI selama 14 hari. APK ini hanya untuk QA/pilot dan memakai debug signing; bukan artefak distribusi produksi.
+
+Workflow [Android signed release AAB](.github/workflows/android-release.yml) berjalan saat tag versi `v*` dibuat. Sebelum mengaktifkannya, buat environment GitHub `android-release`, wajibkan reviewer yang berwenang, dan isi secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, serta `ANDROID_KEY_PASSWORD`. Simpan backup signing/upload key pada password manager organisasi dengan akses terbatas dan prosedur recovery. Workflow memeriksa tag terhadap versi `package.json`, menyimpan AAB sebagai artifact 90 hari, dan menghapus salinan sementara key dari runner. Jangan membuat tag rilis sampai key resmi outlet/organisasi tersedia dan environment protection sudah diatur.
 
 Aplikasi menggunakan ID `com.ohmycashier.pos`. Jangan mengubah ID setelah distribusi publik tanpa rencana migrasi aplikasi. Verifikasi nama, ikon, splash screen, orientasi, izin, penandatanganan, dan versi Android di target rilis.
 
