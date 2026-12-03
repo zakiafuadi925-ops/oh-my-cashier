@@ -893,11 +893,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <div>
                 <label className="font-bold text-slate-300 block mb-1">Status Koneksi Bluetooth</label>
-                <div className="flex items-center gap-2 px-3 py-2 bg-slate-950 rounded-lg border border-slate-700 text-slate-200 font-mono font-semibold">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <div className="flex items-center gap-2 px-3 py-2 bg-slate-950 rounded-lg border border-slate-700 text-slate-400 font-mono font-semibold">
+                  <span className="w-2 h-2 rounded-full bg-slate-500"></span>
                   <Bluetooth className="w-4 h-4 text-cyan-400" />
-                  <span className="text-xs">BT-Printer (Siap)</span>
+                  <span className="text-xs">Belum terhubung</span>
                 </div>
+                <p className="mt-1 text-[10px] text-slate-500">Cetak langsung Bluetooth belum tersedia; gunakan dialog cetak perangkat.</p>
               </div>
             </div>
 

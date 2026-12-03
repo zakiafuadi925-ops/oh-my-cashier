@@ -9,6 +9,9 @@ import type {
   LocalSnapshot,
 } from '../types';
 import { z } from 'zod';
+import { Capacitor } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import {
   CustomerSchema,
   IngredientSchema,
@@ -118,6 +121,30 @@ export async function exportJsonData(
   const jsonStr = JSON.stringify(backup, null, 2);
   const fileName = getStandardBackupFilename(backup.metadata.storeName);
   const blob = new Blob([jsonStr], { type: 'application/json' });
+
+  if (preferredMethod !== 'download' && Capacitor.isNativePlatform()) {
+    try {
+      const { uri } = await Filesystem.writeFile({
+        path: 'ohmycashier_backup_to_share.json',
+        data: jsonStr,
+        directory: Directory.Cache,
+        encoding: Encoding.UTF8,
+      });
+      await Share.share({
+        title: `Cadangan Data ${backup.metadata.storeName}`,
+        text: `Berkas cadangan Oh My Cashier (${backup.metadata.productsCount} produk, ${backup.metadata.ordersCount} pesanan).`,
+        files: [uri],
+        dialogTitle: 'Bagikan backup Oh My Cashier',
+      });
+      return {
+        success: true,
+        method: 'share',
+        message: 'Backup dibuka pada lembar berbagi perangkat.',
+      };
+    } catch (err) {
+      console.warn('Native file sharing failed, falling back to browser share or download:', err);
+    }
+  }
 
   // 1. Try Native Mobile Web Share API if supported and requested/auto
   if (preferredMethod !== 'download' && typeof navigator !== 'undefined' && navigator.share) {
